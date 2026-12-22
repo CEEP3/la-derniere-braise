@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#3a2b26"><canvas id="k" width="1560" height="1720"></canvas>
+<script type="module">
+import * as D from '../../js/dessin.js'; import { MONSTRES } from '../../js/donnees.js';
+const c = document.querySelector('#k').getContext('2d'); const h = (i, m, co, b, n = 1) => ({ id: i, niv: n, metier: m, app: { peau: i % 5, cheveux: (i * 2) % 7, coiffure: co, tenue: i % 6, barbe: b } }), P = (t, q, m = 'fer', i = 1) => ({ type: t, style: 'solide', qualite: q, metal: m, pommeau: i, etat: 100 });
+[h(0, 'guerrier', 0, 1), h(1, 'rodeur', 4, 0), h(2, 'soigneur', 2, 0), h(3, 'guerrier', 3, 0, 5), h(4, 'soigneur', 1, 0), h(5, 'rodeur', 5, 1), h(6, 'apprenti', 0, 0)].forEach((x, i) => D.dessinerHeros(c, x, 80 + i * 130, 230, 2, { t: 1, regard: i % 2 ? 3 : 0, coup: i === 3 ? 0.7 : 0, peur: i === 4, arme: i < 6 ? P(i % 2 ? 'hache' : 'epee', i % 5, i > 2 ? 'acier' : 'fer', i) : null, bouclier: i % 2 ? null : P('bouclier', i % 5, 'fer', i), armure: i === 3 ? P('armure', 3, 'acier') : null }));
+['fermier', 'garde', 'noble'].forEach((t, i) => D.dessinerClient(c, { type: t, allure: 13 + i * 5 }, 1010 + i * 170, 230, 1.7, 1));
+Object.keys(MONSTRES).forEach((k, i) => D.dessinerMonstre(c, k, 110 + (i % 6) * 250, i < 6 ? 520 : 860, 1.7 / Math.max(1, MONSTRES[k].taille * 0.8), 1));
+['epee', 'hache', 'bouclier', 'armure'].forEach((t, j) => [0, 1, 2, 3, 4].forEach((q) => D.dessinerPiece(c, P(t, q, q % 2 ? 'acier' : 'fer', q), 60 + (j * 5 + q) * 76, 980, 1)));
+const e = { outils: { fourneau: 1, enclume: 1 }, ouverte: true, clients: [{ type: 'noble', allure: 40 }, { type: 'garde', allure: 9 }, { type: 'fermier', allure: 5 }], or: 500, guilde: { embleme: 0, couleur: 0 }, vaincus: { croc: 1, grumbar: 1, soie: 1 }, apprentis: [h(6, 'apprenti', 0, 0)], pieces: [P('epee', 2), P('bouclier', 3), P('hache', 1), P('armure', 2), P('epee', 4, 'acier'), P('bouclier', 1), P('hache', 3, 'acier')], heros: [h(0, 'guerrier', 0, 1, 4), h(1, 'rodeur', 4, 0), h(2, 'soigneur', 2, 0), h(4, 'guerrier', 1, 0)] };
+const vue = (x, y, l, H, f) => { c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, l, H); c.clip(); f(); c.restore(); };
+['decorForge', 'decorBoutique', 'decorTaverne', 'decorCarte'].forEach((f, i) => vue(10 + i * 385, 1060, 360, 260, () => D[f](c, 260, 2, e)));
+['foret', 'route', 'mine', 'marais', 'pont', 'col'].forEach((n, i) => vue(8 + i * 258, 1340, 250, 370, () => { c.scale(0.694, 0.694); D.decorDonjon(c, 360, 533, n, 3, 362); }));
+document.title = 'ok';
+</script>

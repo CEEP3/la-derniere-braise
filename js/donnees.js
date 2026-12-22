@@ -4,6 +4,12 @@ export const OBJETS = {
   epee: { nom: 'Épée', le: 'une épée', fer: 3, prix: 30, atk: 7, vit: 0, coups: 6, emplacement: 'arme' },
   hache: { nom: 'Hache', le: 'une hache', fer: 4, prix: 36, atk: 11, vit: -3, coups: 5, emplacement: 'arme' },
   bouclier: { nom: 'Bouclier', le: 'un bouclier', fer: 4, prix: 34, def: 2.2, vit: 0, coups: 6, emplacement: 'bouclier' },
+  armure: { nom: 'Armure', le: 'une armure', fer: 5, prix: 50, pv: 7, vit: 0, coups: 7, emplacement: 'armure', apres: 'croc', annonce: 'Après Vieux-Croc' },
+};
+export const EMPLACEMENTS = { arme: 'arme', bouclier: 'bouclier', armure: 'armure' };
+export const METAUX = {
+  fer: { nom: 'Fer', de: 'en fer', force: 1, prix: 1, usure: 1 },
+  acier: { nom: 'Acier', de: 'en acier', force: 1.32, prix: 1.65, usure: 0.7, apres: 'grumbar', annonce: 'Après Grumbar' },
 };
 
 export const QUALITES = [
@@ -33,6 +39,7 @@ export const PLACES = 12;
 // Prix d'achat. `lot` : quantité achetée d'un coup. `place` : combien tiennent dans une place de réserve.
 export const DENREES = {
   fer: { nom: 'Fer', prix: 16, lot: 4, place: 4 },
+  acier: { nom: 'Acier', prix: 34, lot: 4, place: 4, apres: 'grumbar' },
   vivres: { nom: 'Vivres', prix: 8, lot: 4, place: 4 },
   boissons: { nom: 'Boissons', prix: 10, lot: 4, place: 4 },
   potions: { nom: 'Potion', prix: 18, lot: 1, place: 2 },
@@ -47,9 +54,9 @@ export const PRIX = {
 export const CLIENTS = {
   fermier: { nom: 'Fermier', budget: [28, 52], tol: 1.12, qmin: 0, rep: 0, veut: { hache: 3, epee: 1, bouclier: 1 },
     dit: ['Il me faut {o}, rien de luxueux.', 'Le bois ne se coupe pas tout seul. Vous auriez {o} ?', 'Je cherche {o}, à un prix honnête.'] },
-  garde: { nom: 'Garde', budget: [40, 90], tol: 1.25, qmin: 1, rep: 0, veut: { epee: 3, bouclier: 3, hache: 1 },
+  garde: { nom: 'Garde', budget: [40, 90], tol: 1.25, qmin: 1, rep: 0, veut: { epee: 3, bouclier: 3, hache: 1, armure: 2 },
     dit: ['Le guet recrute, je veux {o} qui tienne.', 'Montrez-moi {o}. Pas une grossière, hein.', 'Ma vie dépend de mon matériel. Vous avez {o} ?'] },
-  noble: { nom: 'Noble', budget: [90, 210], tol: 1.5, qmin: 2, rep: 12, veut: { epee: 4, bouclier: 2, hache: 1 },
+  noble: { nom: 'Noble', budget: [90, 210], tol: 1.5, qmin: 2, rep: 12, veut: { epee: 4, bouclier: 2, hache: 1, armure: 3 },
     dit: ['Je désire {o} digne de mon rang.', 'On parle de votre forge en ville. Voyons {o}.', 'Il me faut {o} que mes rivaux envieront.'] },
 };
 
@@ -87,15 +94,19 @@ export const PASSIFS = {
   flair: { nom: 'Flair', effet: "rapporte moitié plus d'or" },
   chasseur: { nom: 'Fléau des gobelins', effet: '+30 % de force contre les gobelins' },
   tenace: { nom: 'Tenace', effet: 'se relève une fois sans aide' },
+  bourreau: { nom: 'Tueur de géants', effet: '+20 % de force contre les boss' },
+  coriace: { nom: 'Coriace', effet: 'ignore le venin et les toiles' },
 };
-// Réussites cumulées pour chaque niveau. Le lot 1 s'arrête au niveau 3.
+// Réussites cumulées pour chaque niveau. Un talent aux niveaux 3 et 5, mentor à partir du 4.
 export const NIVEAUX = [
   { nom: 'Recrue', xp: 0 }, { nom: 'Aventurier', nomF: 'Aventurière', xp: 1 }, { nom: 'Vétéran', nomF: 'Vétérane', xp: 4 },
+  { nom: 'Héros', nomF: 'Héroïne', xp: 7 }, { nom: 'Légende', xp: 12 },
 ];
 export const PV_NIVEAU = 7;
 export const ATK_NIVEAU = 2;
-export const TAILLE_GUILDE = 4;
-export const TAILLE_EQUIPE = 2;
+export const TAILLE_GUILDE = [4, 6]; // avant et après Grumbar
+export const TAILLE_EQUIPE = [2, 3];
+export const NIVEAU_MENTOR = 4;
 export const PRIX_RECRUE = [22, 60];
 
 export const CELLIER = {
@@ -103,6 +114,16 @@ export const CELLIER = {
   chope: { nom: 'Chope de courage', vivres: 0, boissons: 1, effet: 'plus aucune peur à la prochaine mission' },
   festin: { nom: 'Festin de la guilde', vivres: 6, boissons: 4, effet: 'soigne toute la guilde et donne Bravoure : +20 % de force, aucune peur' },
 };
+
+// Titre gagné au niveau 5, selon le monstre le plus souvent vaincu.
+export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobelin: 'Fléau des gobelins', brute: 'Brise-Brutes', ombre: 'Chasse-Ombres', araignee: 'Tranche-Toile', bandit: 'Justice des routes', trollin: 'Brise-Trolls' };
+
+// --- Commandes et apprentis ---
+export const COMMANDES = { rep: 20, max: 2, chance: 0.6, prime: 1.5, repGain: 5, repPerte: 6,
+  clients: ['Le capitaine du guet', 'La doyenne du bourg', 'Un marchand de passage', 'Le maître de chasse', 'Dame Ysoline', 'Le convoi du Nord'] };
+export const APPRENTIS = { rep: [60, 130], prix: [120, 240], maitrise: 2, noms: ['Pip', 'Lou', 'Noisette', 'Gaël', 'Suie', 'Merle'] };
+export const EMBLEMES = ['flamme', 'epee', 'loup', 'couronne', 'etoile', 'enclume'];
+export const COULEURS_GUILDE = ['#8c2f2f', '#2f5d50', '#2f4a7a', '#5b3a6e', '#8a6420', '#33363d'];
 
 export const NOMS = {
   m: ['Oswin', 'Bram', 'Aldric', 'Torvald', 'Gaspard', 'Renaud', 'Colin', 'Fergus', 'Lothar', 'Ysengrin', 'Hugo', 'Perrin'],
@@ -125,8 +146,16 @@ export const MONSTRES = {
   brute: { nom: 'Brute gobeline', le: 'une brute gobeline', pv: 42, atk: 12, vit: 7, def: 2, taille: 1.15, gobelin: true, desc: 'Lente, mais une armure grossière ne suffit pas contre elle.' },
   ombre: { nom: 'Ombre des galeries', le: 'une ombre des galeries', pv: 34, atk: 12, vit: 11, def: 1, taille: 1.05, peur: true, desc: 'Le froid qui la précède glace les plus solides.' },
   croc: { nom: 'Vieux-Croc', le: 'Vieux-Croc', pv: 96, atk: 12, vit: 12, def: 1, taille: 1.6, peur: true, unique: true, pouvoir: 'Son hurlement effraie toute l’équipe.', desc: 'Le grand loup blanc que trois villages n’ont jamais réussi à chasser.' },
-  grumbar: { nom: 'Grumbar, roi gobelin', le: 'Grumbar', pv: 155, atk: 15, vit: 9, def: 3, taille: 1.7, peur: true, unique: true, gobelin: true, pouvoir: 'Enrage quand il a perdu la moitié de sa vie.', desc: 'Il a volé la première enclume de ton grand-père, et en a fait son trône.' },
+  grumbar: { nom: 'Grumbar, roi gobelin', le: 'Grumbar', pv: 180, atk: 16, vit: 9, def: 3, taille: 1.7, peur: true, unique: true, gobelin: true, pouvoir: 'Enrage quand il a perdu la moitié de sa vie.', desc: 'Il a volé la première enclume de ton grand-père, et en a fait son trône.' },
 };
+
+Object.assign(MONSTRES, {
+  araignee: { nom: 'Araignée des marais', le: 'une araignée des marais', pv: 38, atk: 15, vit: 12, def: 1, taille: 0.95, venin: true, desc: 'Son venin ronge pendant plusieurs tours.' },
+  bandit: { nom: 'Bandit', le: 'un bandit', pv: 48, atk: 17, vit: 11, def: 3, taille: 1, desc: 'D’anciens soldats, équipés de ce que d’autres forgerons ont vendu sans regarder.' },
+  trollin: { nom: 'Jeune troll', le: 'un jeune troll', pv: 80, atk: 21, vit: 7, def: 3, taille: 1.2, troll: true, desc: 'Sa peau se referme. Une hache l’en empêche.' },
+  soie: { nom: 'Dame Soie', le: 'Dame Soie', pv: 260, atk: 21, vit: 12, def: 3, taille: 1.7, peur: true, venin: true, unique: true, pouvoir: 'Empoisonne et emprisonne dans sa toile.', desc: 'Elle tisse avec les cordes des ponts et les cheveux des voyageurs.' },
+  gorm: { nom: 'Gorm, troll du vieux pont', le: 'Gorm', pv: 520, atk: 32, vit: 8, def: 4, taille: 1.85, peur: true, troll: true, unique: true, pouvoir: 'Sa chair se referme sans cesse, sauf sous les coups de hache.', desc: 'Il réclame un droit de passage. Personne n’a jamais eu la monnaie.' },
+});
 
 export const MISSIONS = {
   lisiere: { nom: 'La lisière', lieu: 'à la lisière', decor: 'foret', salles: [['rat'], ['rat', 'rat'], ['loup']], or: [9, 15], rep: 1, fer: [1, 3], mortel: false, xp: 1,
@@ -138,7 +167,15 @@ export const MISSIONS = {
   mine: { nom: 'La mine aux gobelins', lieu: 'dans la mine aux gobelins', decor: 'mine', sombre: true, salles: [['gobelin', 'gobelin'], ['brute', 'gobelin'], ['grumbar']], or: [180, 220], rep: 40, fer: [10, 14], mortel: true, xp: 2, unique: 'grumbar', niveau: 3, apres: 'croc',
     texte: 'Au fond, Grumbar trône sur l’enclume de ton grand-père. Seul un vétéran peut mener l’assaut.' },
   galeries: { nom: 'Les galeries profondes', lieu: 'dans les galeries profondes', decor: 'mine', sombre: true, salles: [['gobelin', 'gobelin'], ['ombre'], ['brute', 'ombre']], or: [60, 85], rep: 6, fer: [6, 10], mortel: true, xp: 1, apres: 'grumbar',
-    texte: 'Sous le trône de Grumbar, la mine continue. Quelque chose y respire.' },
+    acier: [1, 3], texte: 'Sous le trône de Grumbar, la mine continue. Quelque chose y respire.' },
+  marais: { nom: 'Le marais aux toiles', lieu: 'dans le marais aux toiles', decor: 'marais', salles: [['araignee', 'araignee'], ['bandit', 'araignee'], ['bandit', 'bandit', 'araignee']], or: [85, 120], rep: 8, fer: [2, 5], acier: [2, 4], mortel: true, xp: 1, apres: 'grumbar',
+    texte: 'Des bandits se cachent parmi les araignées. Ou l’inverse.' },
+  soie: { nom: 'Le nid de Dame Soie', lieu: 'dans le nid de Dame Soie', decor: 'marais', sombre: true, salles: [['araignee', 'araignee'], ['bandit', 'araignee'], ['soie']], or: [260, 320], rep: 50, fer: [0, 0], acier: [8, 12], mortel: true, xp: 2, unique: 'soie', niveau: 4, apres: 'grumbar',
+    texte: 'Toutes les toiles du marais mènent à elle. Il faut quelqu’un que la peur ne connaît plus.' },
+  pont: { nom: 'Le troll du vieux pont', lieu: 'sur le vieux pont', decor: 'pont', salles: [['bandit', 'trollin'], ['trollin', 'trollin'], ['gorm']], or: [420, 500], rep: 80, fer: [0, 0], acier: [12, 16], mortel: true, xp: 3, unique: 'gorm', niveau: 5, apres: 'soie',
+    texte: 'Gorm coupe la route du Nord. Seule une légende peut lui faire face… avec une bonne hache.' },
+  col: { nom: 'Le col enneigé', lieu: 'dans le col enneigé', decor: 'col', salles: [['loup', 'loup', 'loup'], ['trollin', 'bandit'], ['trollin', 'trollin']], or: [150, 200], rep: 12, fer: [0, 0], acier: [4, 8], mortel: true, xp: 1, apres: 'gorm',
+    texte: 'Au-delà du pont, la montagne. Les trolls y descendent quand le vent tourne.' },
 };
 
 export const CONSIGNES = {

@@ -1,5 +1,5 @@
 // La forge au doigt : chauffer, marteler, tremper. Renvoie un score de 0 à 1.
-import { dessinerPiece, silhouettes, enclume, flamme, lueur, nuance } from './dessin.js';
+import { silhouettes, enclume, flamme, lueur, nuance, fondGeste, litBraises, cuve, gros_marteau } from './dessin.js';
 import { OBJETS } from './donnees.js';
 import { jouer } from './son.js';
 
@@ -7,8 +7,9 @@ const POINTS = {
   epee: [[0, 8], [0, -6], [0, -20], [0, -33], [0, -46], [0, -14]],
   hache: [[2, -30], [18, -34], [28, -44], [28, -12], [31, -27]],
   bouclier: [[0, -30], [22, -24], [18, 12], [0, 30], [-18, 12], [-22, -24]],
+  armure: [[-20, -26], [20, -26], [-16, -4], [16, -4], [-14, 20], [14, 20], [0, 32]],
 };
-const RYTHME = { epee: 0.82, hache: 1.15, bouclier: 0.95 };
+const RYTHME = { epee: 0.82, hache: 1.15, bouclier: 0.95, armure: 0.9 };
 const borne = (x) => Math.max(0, Math.min(1, x));
 
 // Couleur du métal selon sa chaleur (0 à 1).
@@ -79,7 +80,7 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
         const lx = (type === 'hache' ? 10 : 0) + Math.cos(a) * r, ly = (type === 'hache' ? -28 : -8) + Math.sin(a) * r, X = lx + (x - lx) * av, Y = ly + (y - ly) * av;
         i ? c.lineTo(X, Y) : c.moveTo(X, Y);
       });
-      c.closePath(); c.shadowColor = coul; c.shadowBlur = 40; c.fillStyle = coul; c.fill(); c.shadowBlur = 0; c.lineWidth = 2; c.strokeStyle = nuance(coul, -90); c.lineJoin = 'round'; c.stroke(); c.restore();
+      c.closePath(); const gm = c.createLinearGradient(-26, -40, 26, 30); gm.addColorStop(0, nuance(coul, 55)); gm.addColorStop(0.4, nuance(coul, 12)); gm.addColorStop(0.55, nuance(coul, -28)); gm.addColorStop(1, nuance(coul, -8)); c.fillStyle = gm; c.fill(); c.lineWidth = 1.8; c.strokeStyle = nuance(coul, -100); c.lineJoin = 'round'; c.stroke(); c.clip(); c.lineWidth = 3; c.strokeStyle = nuance(coul, 85); c.globalAlpha = 0.6; c.translate(1.6, 1.6); c.stroke(); c.restore(); lueur(c, 180, H * 0.5 - 30, 130, '255,120,30', 0.25 + temp * 0.4);
       return n;
     }
     function texte(t, y, taille = 22, coul = '#f6e7c8') { c.font = `700 ${taille}px Georgia,serif`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(20,10,8,.8)'; c.strokeText(t, 180, y); c.fillStyle = coul; c.fillText(t, 180, y); }
@@ -100,20 +101,20 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
       secousse *= 0.85; marteau = Math.max(0, marteau - dt * 5);
 
       c.setTransform(ech, 0, 0, ech, 0, 0);
-      const fond = c.createLinearGradient(0, 0, 0, H); fond.addColorStop(0, '#1b1113'); fond.addColorStop(1, '#46281d'); c.fillStyle = fond; c.fillRect(0, 0, L, H);
+      const foyer = etape === 'chauffe' || etape === 'attente1'; fondGeste(c, H, foyer, t);
       c.save(); c.translate((Math.random() - 0.5) * secousse, (Math.random() - 0.5) * secousse);
       if (etape === 'chauffe' || etape === 'attente1') {
         lueur(c, 180, H * 0.62, 300, '255,130,45', 0.35 + (appui ? 0.25 : 0));
-        for (const [d, s] of [[-92, 1.6], [92, 1.6], [-40, 2.3], [45, 2.2]]) flamme(c, 180 + d, H * 0.72, s * (appui ? 1.35 : 1), t + d, 1);
-        metal(0.08); flamme(c, 180, H * 0.75, 1.5, t, appui ? 1.3 : 0.8);
+        for (const [d, s] of [[-118, 1.7], [118, 1.8], [-58, 2.5], [62, 2.4]]) flamme(c, 180 + d, H * 0.75, s * (appui ? 1.4 : 1), t + d, 1);
+        metal(0.08); c.globalAlpha = 0.85; flamme(c, 180, H * 0.78, 2.1, t, appui ? 1.35 : 0.8); c.globalAlpha = 1; litBraises(c, H, t);
       } else {
-        lueur(c, 180, H * 0.5, 260, '255,140,50', 0.35);
+        lueur(c, 180, H * 0.5, 280, '255,130,45', 0.45);
         enclume(c, 188, H * 0.5 + 250, 3.6);
         const av = 0.08 + 0.92 * coup / coups;
         if (etape === 'fin') {
-          c.fillStyle = '#6b4427'; c.beginPath(); c.roundRect(60, H * 0.56, 240, 210, 20); c.fill(); c.fillStyle = '#4c4a48'; c.fillRect(60, H * 0.56 + 60, 240, 14); c.fillRect(60, H * 0.56 + 150, 240, 14); c.fillStyle = '#3f86ad'; c.beginPath(); c.ellipse(180, H * 0.57, 116, 22, 0, 0, 6.3); c.fill();
+          cuve(c, H * 0.57, t, plonge);
           c.save(); c.beginPath(); c.rect(0, 0, L, H * 0.57 + 8); c.clip(); c.translate(0, -60 + plonge * 190); metal(1); c.restore();
-          for (let i = 0; i < 16; i++) { const p = (t * 0.7 + i * 0.13) % 1; c.globalAlpha = (1 - p) * 0.5 * plonge; c.fillStyle = '#eef4f6'; c.beginPath(); c.arc(100 + (i * 37) % 160 + Math.sin(t * 2 + i) * 12, H * 0.55 - p * 230, 14 + p * 26, 0, 6.3); c.fill(); } c.globalAlpha = 1;
+          for (let i = 0; i < 16; i++) { const p = (t * 0.7 + i * 0.13) % 1; c.globalAlpha = (1 - p) * 0.28 * plonge; c.fillStyle = '#eef4f6'; c.beginPath(); c.arc(100 + (i * 37) % 160 + Math.sin(t * 2 + i) * 12, H * 0.55 - p * 230, 16 + p * 34, 0, 6.3); c.fill(); } c.globalAlpha = 1;
         } else metal(av);
       }
       if (etape === 'marteau') {
@@ -121,9 +122,9 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
         c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(x, y, 15, 0, 6.3); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
         c.strokeStyle = Math.abs(p - 1) < 0.2 ? '#ffd65a' : '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 15 + Math.max(0, 1 - p) * 72, 0, 6.3); c.stroke();
       }
-      if (marteau > 0 && coup) { const [x, y] = position(coup - 1); c.save(); c.translate(x + 60, y - 10); c.rotate(-0.5 + (1 - marteau) * 0.9); c.fillStyle = '#6b4227'; c.fillRect(-8, -6, 110, 13); c.fillStyle = '#6f757c'; c.fillRect(-46, -28, 46, 58); c.restore(); }
+      if (marteau > 0 && coup) { const [x, y] = position(coup - 1); gros_marteau(c, x + 12, y - 34 - (1 - marteau) * 60, -0.35 - (1 - marteau) * 0.5); }
       etincelles = etincelles.filter((s) => (s.t += dt) < 0.7);
-      for (const s of etincelles) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; c.globalAlpha = 1 - s.t / 0.7; c.fillStyle = '#ffd98a'; c.fillRect(s.x, s.y, 3.5, 3.5); } c.globalAlpha = 1;
+      for (const s of etincelles) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; c.globalAlpha = 1 - s.t / 0.7; c.strokeStyle = '#ffd98a'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 0.035, s.y - s.vy * 0.035); c.stroke(); } c.globalAlpha = 1;
       c.restore();
 
       const haut1 = Math.max(74, H * 0.11);

@@ -7,4 +7,8 @@
 - **Niveau exigé pour les boss** (demande du patron humain) : perdre son vétéran oblige à en former un autre.
 - **Jamais bloqué** : sans or, le voisin offre du fer ; sans guilde ni or, une recrue vient gratuitement.
 - **Une seule intervention par expédition** : le forgeron prépare, il ne commande pas le combat.
-- **Lot 1 limité au niveau 3 et à des équipes de deux** : niveaux 4 et 5, mentor et élève au lot 2.
+- **Chaque victoire ouvre quelque chose** : armure après Vieux-Croc, acier et équipes de 3 après Grumbar.
+- **L'armure donne de la vie, pas de la défense** : additionnée au bouclier, la défense rendait les héros invincibles.
+- **Parties compatibles** : `migrer()` convertit les parties du lot 1 ; `tests/partie-v1.json` le vérifie. Une copie
+  d'avant reste dans `localStorage` (`la-derniere-braise:avant-lot-2`).
+- **Décors en calques** : ce qui ne bouge pas n'est peint qu'une fois, pour ménager les téléphones.

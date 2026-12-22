@@ -49,7 +49,7 @@ test('un boss exige un héros du bon niveau, et ne revient pas', () => {
   assert.ok(M.missions(e).some((m) => !m.unique && !m.niveau), 'il reste toujours une mission répétable');
 });
 test('le courage protège de la peur', () => {
-  const { e, ids } = guilde(2, 0.7); const h = e.heros[0]; h.trait = 'costaud'; e.boissons = 1;
+  const { e, ids } = guilde(2, 0.7); const h = e.heros[0]; h.trait = 'costaud'; e.boissons = 1; h.passifs = [];
   const peur = () => { const c = M.creerCombat(e, M.mission(e, 'croc'), ids, 'equilibre', 1); c.salle = 0; return M.avancer(c).some((x) => x.t === 'peur'); };
   assert.ok(peur()); assert.equal(M.servir(e, 'chope', h.id), null); assert.ok(!peur());
 });
@@ -74,3 +74,46 @@ test('équilibre : l’histoire est faisable, mais pas en deux jours', () => {
   assert.ok(boss.reduce((a, b) => a + b, 0) / boss.length >= 9);
 });
 test('toutes les missions utilisent des monstres connus', () => { for (const m of Object.values(MISSIONS)) for (const k of m.salles.flat()) assert.ok(MONSTRES[k]); });
+
+// --- Lot 2 ---
+import fs from 'node:fs';
+test('une partie du lot 1 reprend, même en pleine expédition', () => {
+  const v1 = JSON.parse(fs.readFileSync(new URL('./partie-v1.json', import.meta.url))); assert.equal(v1.version, 1); assert.ok(M.verifierPartie(v1));
+  const heros = v1.heros.map((h) => h.nom), or = v1.or, e = M.migrer(structuredClone(v1));
+  assert.equal(e.version, 2); assert.deepEqual(e.heros.map((h) => h.nom), heros); assert.equal(e.or, or);
+  finir(e); for (let i = 0; i < 5; i++) { M.ouvrir(e); M.passerNuit(e); }
+  const l = e.heros.filter((h) => !M.blesse(h)).slice(0, 2).map((h) => h.id); if (l.length) { M.partir(e, 'lisiere', l, 'equilibre'); finir(e); }
+  assert.ok(Number.isFinite(e.or) && Number.isFinite(e.acier)); assert.ok(!JSON.stringify(e).includes('null,null,null,null'));
+});
+test('mentor : double leçon, protection, talent transmis', () => {
+  const { e } = guilde(1, 0.95, 2); const [m, x] = e.heros; m.niv = 4; m.xp = 7; m.pv = M.pvMax(m); m.passifs = ['rempart'];
+  assert.equal(M.prendreEleve(e, m.id, x.id), null); assert.equal(M.elevesPossibles(e, m).length, 0);
+  M.partir(e, 'lisiere', [m.id, x.id], 'equilibre'); assert.equal(finir(e).fin, 'victoire'); assert.equal(x.xp, 2);
+  x.pv = M.pvMax(x); m.pv = M.pvMax(m); M.partir(e, 'lisiere', [m.id, x.id], 'equilibre'); finir(e);
+  assert.equal(x.niv, 3); assert.ok(x.choixPassif.includes('rempart')); assert.equal(m.eleve, null); assert.equal(x.mentor, null);
+});
+test('la mort du mentor laisse un serment', () => {
+  const { e } = guilde(1, 0.5, 2); const [m, x] = e.heros; m.niv = 4; M.prendreEleve(e, m.id, x.id);
+  M.partir(e, 'route', [m.id], 'audacieux'); const u = e.expedition.heros[0]; u.mort = true; u.par = 'gobelin'; e.expedition.fin = 'aneanti'; M.terminer(e);
+  assert.equal(x.serment, 'gobelin'); assert.equal(x.mentor, null);
+});
+test('commande : livrée elle paie, oubliée elle coûte', () => {
+  const e = M.nouvellePartie(2); e.rep = 40; e.fer = 20; const c = { id: 900, client: 'Test', type: 'epee', metal: 'fer', qmin: 1, nombre: 2, livrees: 0, duree: 3, prise: false, prix: 90 };
+  e.commandes = [c]; M.accepterCommande(e, 900); const or = e.or;
+  for (let i = 0; i < 2; i++) M.livrer(e, 900, M.forger(e, { type: 'epee', style: 'solide', score: 0.6 }).id);
+  assert.equal(e.or, or + 90); assert.equal(e.commandes.length, 0);
+  e.commandes = [{ ...c, id: 901, prise: true, limite: e.jour }]; const rep = e.rep; M.passerNuit(e); assert.ok(e.rep < rep); assert.ok(!e.commandes.some((x) => x.id === 901));
+});
+test('apprenti : seulement ce qu’on maîtrise, et il paie son métal', () => {
+  const e = M.nouvellePartie(2); e.rep = 70; e.or = 200; assert.equal(M.embaucher(e), null); const a = e.apprentis[0];
+  assert.ok(M.confier(e, a.id, 'epee', 'fer')); e.maitrise.epee = 2; assert.equal(M.confier(e, a.id, 'epee', 'fer'), null);
+  const fer = e.fer; M.passerNuit(e); assert.equal(e.fer, fer - 3); assert.equal(e.pieces[0].par, a.nom);
+});
+test('la hache empêche les trolls de guérir', () => {
+  const { e, ids } = guilde(3, 0.9); e.vaincus = { grumbar: 1, soie: 1 }; const regen = (type) => { const c = M.creerCombat(e, { ...MISSIONS.pont, id: 'pont', salles: [['trollin']] }, ids, 'equilibre', 5); c.heros[0].arme.type = type; c.heros[0].pv = c.heros[0].max = 9999; let n = 0; while (!c.fin) n += M.avancer(c).filter((x) => x.t === 'regenere').length; return n; };
+  assert.ok(regen('epee') > 0); assert.equal(regen('hache'), 0);
+});
+test('l’acier et l’armure s’ouvrent avec l’histoire', () => {
+  const e = M.nouvellePartie(1); e.acier = 9; assert.ok(M.peutForger(e, 'epee', 'acier')); assert.ok(M.peutForger(e, 'armure'));
+  e.vaincus = { croc: 1, grumbar: 1 }; assert.equal(M.peutForger(e, 'epee', 'acier'), null); assert.equal(M.peutForger(e, 'armure'), null); assert.equal(M.tailleEquipe(e), 3);
+});
