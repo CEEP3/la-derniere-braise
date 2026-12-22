@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La Dernière Braise</title>
+<meta name="description" content="Forge des armes, tiens ta boutique et envoie tes héros au donjon.">
+<meta name="theme-color" content="#1d1213">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dernière Braise">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="jeu">
+  <header id="haut"></header>
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <button id="conseil"></button>
+  <main id="panneau"></main>
+  <nav id="bas"></nav>
+</div>
+<div id="plein" hidden></div>
+<div id="voile" hidden><section id="fenetre" role="dialog" aria-modal="true"></section></div>
+<div id="bulle" role="status" aria-live="polite"></div>
+<noscript>Ce jeu a besoin de JavaScript.</noscript>
+<script type="module" src="js/jeu.js"></script>
+</body>
+</html>
