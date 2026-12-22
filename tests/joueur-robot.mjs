@@ -3,22 +3,23 @@
 import * as M from '../js/moteur.js';
 import { OBJETS, CLIENTS, RARES, TOUS_METAUX, RUNES, GEMMES } from '../js/donnees.js';
 
-export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', audace = 1, surJour }) {
+export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', audace = 1, magie = true, surJour }) {
   const e = M.nouvellePartie(graine), h = { graine: graine * 77 + 5 };
-  const suivi = { croc: null, grumbar: null, soie: null, gorm: null, dragon: null, morts: 0, commandes: 0, reste: 0, repartis: 0, clients: 0, vides: 0, forgeron: null };
+  const suivi = { croc: null, grumbar: null, soie: null, gorm: null, dragon: null, roi: null, sorts: 0, morts: 0, commandes: 0, reste: 0, repartis: 0, clients: 0, vides: 0, forgeron: null };
   for (let j = 0; j < jours; j++) {
     const equipeur = plan !== 'vendeur';
     while (e.or > 45 && e.fer < 10 && !M.acheter(e, 'fer'));
     if (e.or >= 16 && e.fer < 4) M.acheter(e, 'fer');
-    const acier = !!e.vaincus.grumbar, armures = !!e.vaincus.croc;
+    const argent = !!e.vaincus.gorm, acier = !!e.vaincus.grumbar, armures = !!e.vaincus.croc;
     while (acier && e.or > 120 && e.acier < 14 && !M.acheter(e, 'acier'));
+    while (argent && e.or > 300 && e.argent < 10 && !M.acheter(e, 'argent'));
     for (let i = 0; i < 6; i++) {
       const besoin = equipeur && e.heros.find((x) => !x.arme || !x.bouclier || (armures && !x.armure));
       const dispo = (t) => M.enReserve(e).filter((p) => p.type === t).length;
-      const type = besoin ? (!besoin.arme ? (besoin.id % 2 ? 'epee' : 'hache') : !besoin.bouclier ? 'bouclier' : 'armure') : ['epee', 'hache', 'bouclier', ...(armures ? ['armure'] : [])].sort((a, b) => dispo(a) - dispo(b))[0];
+      const type = besoin ? (!besoin.arme ? (['mage', 'soigneur'].includes(besoin.metier) ? 'baton' : besoin.id % 2 ? 'epee' : 'hache') : !besoin.bouclier ? 'bouclier' : 'armure') : ['epee', 'hache', 'bouclier', ...(armures ? ['armure'] : [])].sort((a, b) => dispo(a) - dispo(b))[0];
       const score = Math.max(0, Math.min(1, adresse + (M.alea(h) - 0.5) * 0.35));
       const rare = equipeur && Object.keys(RARES).filter((k) => (e.tresor[k] || 0) >= 2).sort((a, b) => RARES[b].force - RARES[a].force)[0], bon = rare && (besoin || M.alea(h) < 0.5) && RARES[rare].force > (acier ? 1.32 : 1);
-      const faite = M.forger(e, { type, style: 'solide', score, pommeau: 0, metal: bon ? rare : acier && e.acier >= OBJETS[type].fer ? 'acier' : 'fer' }); if (!faite) break; M.seconder(e, faite);
+      const faite = M.forger(e, { type, style: 'solide', score, pommeau: 0, metal: bon ? rare : argent && e.argent >= OBJETS[type].fer ? 'argent' : acier && e.acier >= OBJETS[type].fer ? 'acier' : 'fer' }); if (!faite) break; M.seconder(e, faite);
       if (equipeur) equiperTous(e);
     }
     for (const c of [...e.commandes]) { M.accepterCommande(e, c.id); for (const p of M.livrables(e, c)) if (e.commandes.includes(c) && M.livrer(e, c.id, p.id)?.prix) suivi.commandes++; }
@@ -36,6 +37,7 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', auda
     }
     const reste = M.aVendre(e).length; suivi.reste += reste; suivi.repartis += e.comptoir.repartis; if (!reste) suivi.vides++;
     for (const k of ['fourneau', 'enclume', 'reserve']) if (e.or > (M.prixOutil(e, k) ?? 1e9) + 60) M.ameliorer(e, k);
+    if (magie && e.or > 90) for (const k of ['lumiere', 'glace', 'feu', 'foudre', 'tenebres']) if ((e.tresor[k] || 0) > 1 && M.nombreParchemins(e) < 6) M.ecrire(e, k);
     if (equipeur) {
       while (e.heros.length < Math.min(M.tailleEquipe(e) + 1, M.tailleGuilde(e)) && e.candidats.length && e.or >= M.prixRecrue(e, e.candidats[0]) + (e.heros.length ? 30 : 0)) M.recruter(e, e.candidats[0].id);
       equiperTous(e);
@@ -50,7 +52,7 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', auda
       }
       if (mieux) {
         M.partir(e, mieux.m.id, prets, 'equilibre');
-        const c = e.expedition; while (!c.fin) M.avancer(c);
+        const c = e.expedition; while (!c.fin) { const ev = M.avancer(c); if (magie && ev.some((x) => x.t === 'tombe' || (x.t === 'salle' && mieux.m.unique && c.salle === c.mission.salles.length - 1))) { const k = ['lumiere', 'glace', 'feu', 'foudre', 'tenebres', 'poison', 'arcane'].find((q) => e.parchemins[q] > 0); if (k && M.lancerParchemin(c, k, 0.75).length) { e.parchemins[k]--; suivi.sorts++; } } }
         const b = M.terminer(e); suivi.morts += b.morts.length;
         if (b.unique) suivi[b.unique] = e.jour - 1;
         surJour?.(e, b); continue;
@@ -63,7 +65,7 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', auda
 function equiperTous(e) {
   for (const x of e.heros) for (const q of ['arme', 'bouclier', 'armure']) {
     const force = (p) => p.qualite * 10 + (TOUS_METAUX[p.metal].force - 1) * 40 + p.etat / 20;
-    const mieux = M.enReserve(e).filter((p) => OBJETS[p.type].emplacement === q).sort((a, b) => force(b) - force(a))[0];
+    const mieux = M.enReserve(e).filter((p) => OBJETS[p.type].emplacement === q && (q !== 'arme' || (p.type === 'baton') === (x.metier === 'mage' || (x.metier === 'soigneur' && p.type === 'baton')))).sort((a, b) => force(b) - force(a))[0];
     if (mieux && (!x[q] || force(mieux) > force(M.pieceDe(e, x[q])) + 5)) M.equiper(e, x.id, q, mieux.id);
   }
 }

@@ -2,14 +2,17 @@
 import { silhouettes, enclume, flamme, lueur, nuance, fondGeste, litBraises, cuve, gros_marteau } from './dessin.js';
 import { OBJETS } from './donnees.js';
 import { jouer } from './son.js';
+import { etat as monde } from './monde.js';
+import { geste3d } from './geste3d.js';
 
 const POINTS = {
   epee: [[0, 8], [0, -6], [0, -20], [0, -33], [0, -46], [0, -14]],
   hache: [[2, -30], [18, -34], [28, -44], [28, -12], [31, -27]],
+  baton: [[0, -46], [0, 18], [0, -16], [0, -46], [0, 2]],
   bouclier: [[0, -30], [22, -24], [18, 12], [0, 30], [-18, 12], [-22, -24]],
   armure: [[-20, -26], [20, -26], [-16, -4], [16, -4], [-14, 20], [14, 20], [0, 32]],
 };
-const RYTHME = { epee: 0.82, hache: 1.15, bouclier: 0.95, armure: 0.9 };
+const RYTHME = { epee: 0.82, hache: 1.15, baton: 0.88, bouclier: 0.95, armure: 0.9 };
 const borne = (x) => Math.max(0, Math.min(1, x));
 
 // Couleur du métal selon sa chaleur (0 à 1).
@@ -19,9 +22,10 @@ export function chaleur(t) {
   return '#' + [1, 2, 3].map((n) => Math.round(a[n] + (b[n] - a[n]) * k).toString(16).padStart(2, '0')).join('');
 }
 
-export function forgeAuDoigt(toile, { type, style, outils }) {
+export function forgeAuDoigt(toile, { type, style, metal: matiere, outils, marque }) {
   return new Promise((fini) => {
-    const c = toile.getContext('2d');
+    const c = toile.getContext('2d'); let vue = null;
+    const ouvrir3d = () => { try { return geste3d(toile.parentElement, toile, { type, style, metal: matiere, outils, marque }, POINTS[type]); } catch (x) { console.warn('Geste simple :', x.message); return null; } };
     let L, H, ech, avant = 0, temps = 0, etape = 'chauffe', debut = 0, vivant = true;
     let temp = 0.08, appui = false, dansFeu = false, coup = 0, frappes = [], messages = [], etincelles = [], secousse = 0, trempe = 0, marteau = 0, plonge = 0;
     const notes = { chauffe: 0, marteau: 0, trempe: 0 }, coups = OBJETS[type].coups;
@@ -29,8 +33,9 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
     const IDEAL = 0.78, S = 2.5;
     function taille() { const r = toile.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); toile.width = r.width * d; toile.height = r.height * d; ech = toile.width / 360; L = 360; H = toile.height / ech; }
     taille(); addEventListener('resize', taille);
+    if (monde.pret) vue = ouvrir3d();
     const dire = (txt, coul, x = 180, y = H * 0.3) => messages.push({ txt, coul, x, y, t: temps });
-    const position = (i) => { const [x, y] = POINTS[type][i % POINTS[type].length]; return [180 + x * S, H * 0.5 + y * S]; };
+    const position = (i) => { if (vue) return vue.point(i); const [x, y] = POINTS[type][i % POINTS[type].length]; return [180 + x * S, H * 0.5 + y * S]; };
     const mot = (n) => (n > 0.88 ? ['Parfait !', '#ffd65a'] : n > 0.6 ? ['Bien', '#8fd18a'] : n > 0.3 ? ['Moyen', '#e8dcc4'] : ['Raté…', '#e0705a']);
     function passer(e) { etape = e; debut = temps; }
 
@@ -48,8 +53,8 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
     }
     function noter(n, px, py) {
       frappes.push(n); marteau = 1; secousse = n > 0.3 ? 5 : 2; jouer(n > 0.3 ? 'marteau' : 'rate'); navigator.vibrate?.(n > 0.6 ? 25 : 10);
-      dire(...mot(n), px, py - 40);
-      for (let i = 0; i < 6 + n * 18; i++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 190; etincelles.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, t: 0 }); }
+      dire(...mot(n), px, py - 40); vue?.frappe(coup, n);
+      if (!vue) for (let i = 0; i < 6 + n * 18; i++) { const a = Math.random() * 6.28, v = 60 + Math.random() * 190; etincelles.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 90, t: 0 }); }
       coup++; debut = temps;
       if (coup >= coups) { notes.marteau = frappes.reduce((a, b) => a + b, 0) / coups; passer('attente2'); }
     }
@@ -67,7 +72,7 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
     function haut() { if (etape === 'chauffe' && appui) { appui = false; if (temp > 0.3) finChauffe(); } }
     toile.addEventListener('pointerdown', bas); addEventListener('pointerup', haut); addEventListener('pointercancel', haut);
     function terminer() {
-      vivant = false; removeEventListener('resize', taille); toile.removeEventListener('pointerdown', bas); removeEventListener('pointerup', haut); removeEventListener('pointercancel', haut);
+      vivant = false; vue?.fermer(); removeEventListener('resize', taille); toile.removeEventListener('pointerdown', bas); removeEventListener('pointerup', haut); removeEventListener('pointercancel', haut);
       fini({ score: notes.chauffe * 0.25 + notes.marteau * 0.5 + notes.trempe * 0.25, notes });
     }
 
@@ -101,6 +106,9 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
       secousse *= 0.85; marteau = Math.max(0, marteau - dt * 5);
 
       c.setTransform(ech, 0, 0, ech, 0, 0);
+      if (vue && !monde.pret) vue = null; // la 3D vient d'être perdue : on finit avec les dessins
+      if (vue) { c.clearRect(0, 0, L, H); c.save(); vue.maj(dt, { etape, temp, appui, av: 0.08 + 0.92 * coup / coups, coup, marteau, plonge, secousse, approche: (t - debut) / RYTHME[type] }); const o = c.createRadialGradient(180, H * 0.5, H * 0.3, 180, H * 0.5, H * 0.72); o.addColorStop(0, 'rgba(14,6,6,0)'); o.addColorStop(1, 'rgba(14,6,6,.72)'); c.fillStyle = o; c.fillRect(0, 0, L, H); }
+      else {
       const foyer = etape === 'chauffe' || etape === 'attente1'; fondGeste(c, H, foyer, t);
       c.save(); c.translate((Math.random() - 0.5) * secousse, (Math.random() - 0.5) * secousse);
       if (etape === 'chauffe' || etape === 'attente1') {
@@ -117,12 +125,13 @@ export function forgeAuDoigt(toile, { type, style, outils }) {
           for (let i = 0; i < 16; i++) { const p = (t * 0.7 + i * 0.13) % 1; c.globalAlpha = (1 - p) * 0.28 * plonge; c.fillStyle = '#eef4f6'; c.beginPath(); c.arc(100 + (i * 37) % 160 + Math.sin(t * 2 + i) * 12, H * 0.55 - p * 230, 16 + p * 34, 0, 6.3); c.fill(); } c.globalAlpha = 1;
         } else metal(av);
       }
+      }
       if (etape === 'marteau') {
         const [x, y] = position(coup), p = (t - debut) / RYTHME[type];
         c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.arc(x, y, 15, 0, 6.3); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
         c.strokeStyle = Math.abs(p - 1) < 0.2 ? '#ffd65a' : '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(x, y, 15 + Math.max(0, 1 - p) * 72, 0, 6.3); c.stroke();
       }
-      if (marteau > 0 && coup) { const [x, y] = position(coup - 1); gros_marteau(c, x + 12, y - 34 - (1 - marteau) * 60, -0.35 - (1 - marteau) * 0.5); }
+      if (!vue && marteau > 0 && coup) { const [x, y] = position(coup - 1); gros_marteau(c, x + 12, y - 34 - (1 - marteau) * 60, -0.35 - (1 - marteau) * 0.5); }
       etincelles = etincelles.filter((s) => (s.t += dt) < 0.7);
       for (const s of etincelles) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; c.globalAlpha = 1 - s.t / 0.7; c.strokeStyle = '#ffd98a'; c.lineWidth = 2.4; c.lineCap = 'round'; c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * 0.035, s.y - s.vy * 0.035); c.stroke(); } c.globalAlpha = 1;
       c.restore();

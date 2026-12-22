@@ -159,7 +159,7 @@ test('chaque rune aide au combat, sur une arme comme sur un bouclier', () => {
     for (let g = 1; g <= 200; g++) { const c = M.creerCombat(e, { ...MISSIONS.galeries, id: 'x', salles: [['bandit', 'bandit'], ['brute', 'loup']] }, ids, 'equilibre', g * 7919); while (!c.fin) M.avancer(c); gagnes += c.fin === 'victoire'; pris += c.heros.reduce((n, h) => n + Math.max(0, h.pv), 0); } return gagnes * 1000 + pris; };
   for (const q of ['arme', 'bouclier']) { const nu = essai(null, q); for (const k of Object.keys(RUNES)) assert.ok(essai(k, q) > nu, `${k} sur ${q}`); }
 });
-test('les trésors annoncés existent', () => { const ok = { ...RARES, ...RUNES, ...GEMMES, gemme: 1 }; for (const m of Object.values(MISSIONS)) for (const [k] of m.tresor || []) assert.ok(ok[k], k); });
+test('les trésors annoncés existent', () => { const ok = { ...RARES, ...RUNES, ...GEMMES, gemme: 1, essence: 1 }; for (const m of Object.values(MISSIONS)) for (const [k] of m.tresor || []) assert.ok(ok[k], k); });
 
 // --- 0.4.0 ---
 test('un lieu trop visité se défend, puis se calme', () => {

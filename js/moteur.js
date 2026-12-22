@@ -1,6 +1,6 @@
 // La Dernière Braise : le moteur, sans affichage. L'état est un simple objet JSON ; le hasard est à graine.
 import { DIFFICULTE, AFFLUENCES, PRESAGE_JUSTE, CLIENTS_MAX, FORGERON, RARES, RARES_PAR_PIECE, TOUS_METAUX, GEMMES, RUNES, PRIX_RUNE, RIPOSTE, METAUX, NIVEAU_MENTOR, TITRES, COMMANDES, APPRENTIS, OBJETS, QUALITES, OUTILS, PIECES_PAR_JOUR, PLACES, DENREES, PRIX, CLIENTS, RUMEURS, PALIERS, METIERS, TRAITS, PASSIFS,
-  NIVEAUX, PV_NIVEAU, ATK_NIVEAU, TAILLE_GUILDE, TAILLE_EQUIPE, PRIX_RECRUE, CELLIER, NOMS, APPARENCE, MONSTRES, MISSIONS, CONSIGNES } from './donnees.js';
+  NIVEAUX, PV_NIVEAU, ATK_NIVEAU, TAILLE_GUILDE, TAILLE_EQUIPE, PRIX_RECRUE, CELLIER, NOMS, APPARENCE, MONSTRES, MISSIONS, CONSIGNES, MAGIE, PARCHEMINS, COUT_PARCHEMIN, PARCHEMINS_PAR_MISSION, RELEVE, EVEIL, FLEAUX, HASARDS } from './donnees.js';
 
 // --- Hasard ---
 export function alea(e) {
@@ -21,7 +21,7 @@ const plus = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 // --- Partie ---
 export function nouvellePartie(graine = 1) {
-  const e = { version: 2, graine: graine | 0, prochain: 1, jour: 1, or: 30, rep: 0, fer: 10, acier: 0, vivres: 2, boissons: 0, potions: 1,
+  const e = { version: 2, graine: graine | 0, prochain: 1, jour: 1, or: 30, rep: 0, fer: 10, acier: 0, argent: 0, vivres: 2, boissons: 0, potions: 1,
     forgees: 0, ouverte: false, clients: [], pieces: [], heros: [], morts: [], perdus: [], candidats: [], vaincus: {}, bestiaire: {},
     outils: { fourneau: 0, enclume: 0, bac: 0, reserve: 0 }, rumeur: 0, rumeurDemain: 1, expedition: null, bilan: null, aide: null, commandes: [], apprentis: [], maitrise: {}, nouvelles: [],
     guilde: { nom: 'La Dernière Braise', embleme: 0, couleur: 0 },
@@ -37,7 +37,8 @@ export function verifierPartie(e) {
 // Ce qui a été ajouté depuis la 0.2.0 : on complète sans toucher au reste.
 function completer(e) {
   e.affluence ??= 'normal'; e.presage ??= 'normal'; e.affluenceDemain ??= 'normal'; e.presageDemain ??= 'normal';
-  e.comptoir ??= { ventes: 0, or: 0, repartis: 0 }; e.forgeron ??= null; e.menaces ??= {}; for (const h of e.heros) h.xp = Math.max(h.xp, NIVEAUX[h.niv - 1].xp); e.marque ??= {}; e.tresor ??= {};
+  e.comptoir ??= { ventes: 0, or: 0, repartis: 0 }; e.forgeron ??= null; e.menaces ??= {}; for (const h of e.heros) h.xp = Math.max(h.xp, NIVEAUX[h.niv - 1].xp); e.marque ??= {}; e.tresor ??= {}; e.argent ??= 0; e.parchemins ??= { feu: 1, arcane: 1 };
+  if (e.expedition) { e.expedition.sorts ??= 0; e.expedition.voile ??= 0; for (const u of e.expedition.heros) { u.mana ??= 0; u.manaMax ??= 0; } } if (e.bilan) e.bilan.argent ??= 0;
   for (const p of e.pieces) { p.forme ??= 0; p.garniture ??= 0; p.monture ??= null; p.teinte ??= null; p.gemme ??= null; p.rune ??= null; }
   return e;
 }
@@ -52,7 +53,7 @@ export function migrer(e) {
   return completer(e);
 }
 export const ouvert = (e, x) => !x.apres || !!e.vaincus[x.apres];
-export const chapitre = (e) => (e.vaincus.grumbar ? 2 : 1);
+export const chapitre = (e) => (e.vaincus.gorm ? 3 : e.vaincus.grumbar ? 2 : 1);
 export const tailleGuilde = (e) => TAILLE_GUILDE[chapitre(e) - 1];
 export const tailleEquipe = (e) => TAILLE_EQUIPE[chapitre(e) - 1];
 
@@ -95,7 +96,7 @@ export const coutMetal = (type, metal) => (RARES[metal] ? Math.ceil(OBJETS[type]
 function manque(e, type, metal) {
   const base = baseDe(metal), n = coutMetal(type, metal), f = DENREES[base].place;
   if (RARES[metal] && (e.tresor[metal] || 0) < RARES_PAR_PIECE) return `Il faut ${RARES_PAR_PIECE} × ${RARES[metal].nom.toLowerCase()}.`;
-  if (e[base] < n) return base === 'fer' ? 'Pas assez de fer.' : 'Pas assez d’acier.';
+  if (e[base] < n) return { fer: 'Pas assez de fer.', acier: 'Pas assez d’acier.', argent: 'Pas assez d’argent.' }[base];
   if (placesPrises(e) - Math.ceil(e[base] / f) + Math.ceil((e[base] - n) / f) + 1 > placesMax(e)) return 'La réserve est pleine.';
   return null;
 }
@@ -145,14 +146,33 @@ export function enchanter(e, p, k) {
   p.livre.lignes.push([e.jour, `Reçoit une rune ${RUNES[k].de}.`]);
   return null;
 }
+// --- Parchemins ---
+export function peutEcrire(e, k) {
+  const c = COUT_PARCHEMIN;
+  if (!PARCHEMINS[k] || (e.parchemins[k] || 0) >= c.max) return 'Tu en as déjà bien assez.';
+  if (k !== 'arcane' && !((e.tresor[k] || 0) > 0)) return 'Il te faut une essence de cet élément.';
+  return e.or < (k === 'arcane' ? c.arcane : c.or) ? 'Pas assez d’or.' : null;
+}
+export function ecrire(e, k) {
+  const non = peutEcrire(e, k), c = COUT_PARCHEMIN; if (non) return non;
+  if (k === 'arcane') e.or -= c.arcane; else { e.or -= c.or; e.tresor[k]--; }
+  plus(e.parchemins, k, k === 'arcane' ? 1 : c.nombre); return null;
+}
+export const nombreParchemins = (e) => Object.values(e.parchemins).reduce((a, b) => a + b, 0);
+
+// L'éveil d'une arme, d'après son livre : 0 (endormie) à 3 (légendaire).
+export const victoires = (p) => Object.values(p.livre.tues).reduce((a, b) => a + b, 0);
+export const eveil = (p) => (OBJETS[p.type].emplacement === 'arme' ? EVEIL.paliers.filter((n) => victoires(p) >= n).length : 0);
+export const titrePiece = (p) => { const k = eveil(p) && Object.entries(p.livre.tues).sort((a, b) => b[1] - a[1])[0]; return k ? `Fléau ${FLEAUX[k[0]]}` : ''; };
+const masculin = (p) => p.type === 'bouclier' || p.type === 'baton';
 function creerPiece(e, { type, style, metal, qualite, nom, pommeau, forme, garniture, monture, teinte, par = null }) {
   const p = { id: e.prochain++, type, style, metal, par, qualite, nom: nom || '', pommeau: pommeau || 0, forme: forme || 0, garniture: garniture || 0, monture: monture ?? null, teinte: teinte ?? null, gemme: null, rune: null, etat: 100, porteur: null, perdue: false, garde: false,
     livre: { jour: e.jour, porteurs: [], tues: {}, lignes: [] } };
   e.pieces.push(p);
   return p;
 }
-export const nomQualite = (p) => (p.type === 'bouclier' ? QUALITES[p.qualite].nomM : QUALITES[p.qualite].nom);
-export const nomPiece = (p) => p.nom || `${OBJETS[p.type].nom} ${['grossière', 'correcte', 'fine', 'remarquable', 'de maître'][p.qualite].replace('grossière', p.type === 'bouclier' ? 'grossier' : 'grossière').replace('correcte', p.type === 'bouclier' ? 'correct' : 'correcte').replace(/^fine$/, p.type === 'bouclier' ? 'fin' : 'fine')}`;
+export const nomQualite = (p) => (masculin(p) ? QUALITES[p.qualite].nomM : QUALITES[p.qualite].nom);
+export const nomPiece = (p) => p.nom || `${OBJETS[p.type].nom} ${['grossière', 'correcte', 'fine', 'remarquable', 'de maître'][p.qualite].replace('grossière', masculin(p) ? 'grossier' : 'grossière').replace('correcte', masculin(p) ? 'correct' : 'correcte').replace(/^fine$/, masculin(p) ? 'fin' : 'fine')}`;
 export const metalDe = (p) => TOUS_METAUX[p.metal || 'fer'];
 export const coutReparation = (p) => (p.etat >= 100 ? 0 : p.etat < 50 ? 2 : 1);
 export function reparer(e, id) {
@@ -172,7 +192,7 @@ export function refondre(e, id) {
   e.pieces.splice(i, 1);
   return null;
 }
-export const attaque = (p) => OBJETS[p.type].atk * QUALITES[p.qualite].force * metalDe(p).force * (p.style === 'lourd' ? 1.18 : 1);
+export const attaque = (p) => OBJETS[p.type].atk * QUALITES[p.qualite].force * metalDe(p).force * (p.style === 'lourd' ? 1.18 : 1) * (1 + eveil(p) * EVEIL.force);
 export const defense = (p) => OBJETS[p.type].def * QUALITES[p.qualite].force * metalDe(p).force * (p.style === 'lourd' ? 1.25 : 1);
 
 export const vieEnPlus = (p) => Math.round(OBJETS[p.type].pv * QUALITES[p.qualite].force * metalDe(p).force * (p.style === 'lourd' ? 1.2 : 1));
@@ -372,7 +392,7 @@ export function empechement(e, m, ids) {
 
 // --- Combat ---
 export function creerCombat(e, m, ids, consigne, graine) {
-  return { graine, mission: m, consigne, salle: -1, fin: null, aide: false, tour: 0, monstres: [], tues: [], degats: 0,
+  return { graine, mission: m, consigne, sorts: 0, voile: 0, salle: -1, fin: null, aide: false, tour: 0, monstres: [], tues: [], degats: 0,
     heros: ids.map((id) => {
       const h = e.heros.find((x) => x.id === id), arme = pieceDe(e, h.arme), bou = pieceDe(e, h.bouclier), arm = pieceDe(e, h.armure), plusVie = arm && arm.etat > 0 ? vieEnPlus(arm) : 0, met = METIERS[h.metier];
       const portees = [arme, bou, arm].filter((p) => p && p.etat > 0), gemme = (k) => portees.reduce((n, p) => n + ((p.gemme && GEMMES[p.gemme][k]) || 0), 0), pvG = gemme('pv');
@@ -380,12 +400,12 @@ export function creerCombat(e, m, ids, consigne, graine) {
         base: met.atk + (h.niv - 1) * ATK_NIVEAU + gemme('atk'), atk: arme ? attaque(arme) : 0, def: (bou ? defense(bou) : 0) + gemme('def'),
         vit: met.vit + (arme ? OBJETS[arme.type].vit + (arme.style === 'leger' ? 2 : 0) : 0) + (bou?.style === 'leger' ? 1 : 0) + gemme('vit') + portees.reduce((n, p) => n + (metalDe(p).vit || 0), 0),
         arme: usage(arme, h), bouclier: usage(bou, h), armure: usage(arm, h), venin: 0, toile: 0, aProtege: false, brave: h.courage || h.bravoure || h.trait === 'courageux' || gemme('brave') > 0, bravoure: h.bravoure,
-        jauge: 0, terre: 0, mort: false, tombe: false, peur: 0, tenace: h.passifs.includes('tenace'), tues: {}, par: null, chutes: 0, eutPeur: false };
+        mana: h.metier === 'mage' && arme?.type === 'baton' ? MAGIE.mana + h.niv : 0, manaMax: h.metier === 'mage' && arme?.type === 'baton' ? MAGIE.mana + h.niv : 0, jauge: 0, terre: 0, mort: false, tombe: false, peur: 0, tenace: h.passifs.includes('tenace'), tues: {}, par: null, chutes: 0, eutPeur: false };
     }) };
 }
 function usage(p, h) {
   if (!p) return null;
-  return { id: p.id, type: p.type, rune: p.rune || null, nom: nomPiece(p), etat: p.etat, usure: QUALITES[p.qualite].usure * metalDe(p).usure * (p.style === 'solide' ? 0.6 : 1) * (h.passifs.includes('soigneux') ? 0.5 : 1), casse: p.etat <= 0 };
+  return { id: p.id, type: p.type, metal: p.metal || 'fer', rune: p.rune || null, nom: nomPiece(p), etat: p.etat, usure: QUALITES[p.qualite].usure * metalDe(p).usure * (p.style === 'solide' ? 0.6 : 1) * (h.passifs.includes('soigneux') ? 0.5 : 1), casse: p.etat <= 0 };
 }
 const debout = (c) => c.heros.filter((h) => !h.tombe && !h.mort);
 export const retraitePossible = (c) => !c.fin && !c.aide && c.salle >= 0 && debout(c).length > 0;
@@ -403,12 +423,56 @@ export function lancerPotion(c) {
   return [{ t: 'potion', h: h.id, pv: h.pv }];
 }
 
+// Un monstre tombe. Un mort-vivant se relève parfois, sauf si le coup est `pur` (argent ou lumière).
+function abattre(c, ev, m, h, pur) {
+  const i = c.monstres.indexOf(m);
+  if (MONSTRES[m.k].mortvivant && !MONSTRES[m.k].unique && !m.ranime && !pur && alea(c) < RELEVE) { m.ranime = true; m.pv = Math.ceil(m.max * 0.4); m.feu = m.poison = null; ev.push({ t: 'ranime', m: i, pv: m.pv }); return; }
+  plus(h.tues, m.k); c.tues.push(m.k); ev.push({ t: 'tue', de: h.id, m: i, k: m.k });
+}
+const vifs = (c) => c.monstres.filter((m) => m.pv > 0);
+const soigner = (ev, h, s, q = 'lumiere') => { s = Math.min(h.max - h.pv, Math.max(0, Math.round(s))); if (s > 0) { h.pv += s; ev.push({ t: 'vol', h: h.id, s, pv: h.pv, q }); } };
+const faible = (l) => l.reduce((x, y) => (y.pv / y.max < x.pv / x.max ? y : x));
+
+// Le sort d'un mage : la rune de son bâton le choisit.
+function lancerSort(c, ev, a, m, d) {
+  const q = a.arme.rune || 'arcane', i = (x) => c.monstres.indexOf(x), l = vifs(c), S = MAGIE.sorts[q]; a.mana--; d *= MAGIE.puissance * S.mult;
+  const touches = q === 'feu' || q === 'poison' || q === 'lumiere' ? l : q === 'foudre' ? [m, ...l.filter((x) => x !== m)].slice(0, 3) : [m];
+  ev.push({ t: 'sort', de: a.id, q, sur: touches.map(i), nom: S.nom }); let vole = 0;
+  touches.forEach((x, n) => {
+    if (x.pv <= 0) return; const X = MONSTRES[x.k];
+    let s = d * (q === 'foudre' ? 0.65 ** n : 1) * (X.craint === q ? 1.35 : 1) * (X.resiste === q ? 0.35 : 1) * (q === 'lumiere' ? (X.mortvivant ? 1.1 : 0.35) : 1);
+    s = Math.min(x.pv, Math.max(1, Math.round(s))); x.pv -= s; vole += s; ev.push({ t: 'touche', m: i(x), q, d: s, pv: x.pv });
+    if (x.pv <= 0) return abattre(c, ev, x, a, q === 'lumiere' || a.arme.metal === 'argent');
+    if (X.resiste !== q) { if (q === 'feu') { x.feu = { n: 2, d: d * 0.16, de: a.id }; x.plaie = 2; } else if (q === 'poison') x.poison = { n: 6, d: d * 0.24, de: a.id }; else if (q === 'glace') { x.jauge -= 40; if (!x.gel) ev.push({ t: 'gel', m: i(x) }); x.gel = true; } }
+  });
+  if (q === 'tenebres') soigner(ev, faible(debout(c)), vole * 0.4, q); else if (q === 'lumiere') for (const h of debout(c)) soigner(ev, h, 3 + a.niv * 1.5, q);
+}
+
+// Le joueur lance un parchemin en traçant son signe. `note` (0 à 1) : la qualité du tracé.
+export const parcheminPossible = (c) => !c.fin && c.salle >= 0 && (c.sorts || 0) < PARCHEMINS_PAR_MISSION && vifs(c).length > 0;
+export function lancerParchemin(c, k, note) {
+  const P = PARCHEMINS[k]; if (!P || !parcheminPossible(c)) return [];
+  c.sorts = (c.sorts || 0) + 1; const ev = [], l = vifs(c), niv = Math.max(...c.heros.map((h) => h.niv)), f = (8 + niv * 8) * (0.55 + 0.75 * note), auteur = debout(c)[0] || c.heros.find((h) => !h.mort), gros = l.reduce((x, y) => (y.pv > x.pv ? y : x)), i = (x) => c.monstres.indexOf(x);
+  const touches = k === 'arcane' ? [] : k === 'tenebres' ? [gros] : k === 'foudre' ? [gros, ...l.filter((x) => x !== gros)] : l;
+  ev.push({ t: 'parchemin', q: k, nom: P.nom, sur: touches.map(i), note }); let vole = 0;
+  touches.forEach((x, n) => {
+    const X = MONSTRES[x.k]; let s = f * { feu: 1, foudre: 1.9 * 0.6 ** n, glace: 0.7, poison: 0.4, tenebres: 1.7, lumiere: X.mortvivant ? 1.6 : 0.3 }[k] * (X.craint === k ? 1.35 : 1) * (X.resiste === k ? 0.35 : 1);
+    s = Math.min(x.pv, Math.max(1, Math.round(s))); x.pv -= s; vole += s; ev.push({ t: 'touche', m: i(x), q: k, d: s, pv: x.pv });
+    if (x.pv <= 0) return abattre(c, ev, x, auteur, k === 'lumiere');
+    if (X.resiste !== k) { if (k === 'feu') { x.feu = { n: 3, d: f * 0.18, de: auteur.id }; x.plaie = 3; } else if (k === 'poison') x.poison = { n: 8, d: f * 0.2, de: auteur.id }; else if (k === 'glace') { x.jauge -= 70 * (0.6 + note * 0.6) / (X.unique ? 1.7 : 1); if (!x.gel) ev.push({ t: 'gel', m: i(x) }); x.gel = true; } }
+  });
+  if (k === 'arcane') { c.voile = (c.voile || 0) + Math.round(f * 1.5); ev.push({ t: 'voile', n: c.voile }); }
+  if (k === 'tenebres') { const v = debout(c); for (const h of v) soigner(ev, h, vole * 0.7 / v.length, k); }
+  if (k === 'lumiere') for (const h of c.heros) if (!h.mort) { if (h.tombe) { h.tombe = false; h.pv = 1; ev.push({ t: 'releve', h: h.id, pv: 1 }); } soigner(ev, h, f * 0.9, k); }
+  return ev;
+}
+
 // Dégâts d'un élément sur un monstre ; `de` est le héros à qui revient la victoire.
 function subir(c, ev, m, s, q, de) {
   if (m.pv <= 0 || MONSTRES[m.k].resiste === q) return;
   const i = c.monstres.indexOf(m); s = Math.min(m.pv, Math.max(1, Math.round(s))); m.pv -= s;
   ev.push({ t: 'element', m: i, q, d: s, pv: m.pv });
-  if (m.pv <= 0) { const h = c.heros.find((x) => x.id === de); plus(h.tues, m.k); c.tues.push(m.k); ev.push({ t: 'tue', de, m: i, k: m.k }); }
+  if (m.pv <= 0) abattre(c, ev, m, c.heros.find((x) => x.id === de), q === 'lumiere');
 }
 // Avance d'une action et renvoie ce qui s'est passé.
 export function avancer(c) {
@@ -428,7 +492,7 @@ export function avancer(c) {
     if (chef >= 0) c.chefs = (c.chefs || 0) + 1;
     ev.push({ t: 'salle', n: c.salle });
     for (const h of c.heros) {
-      h.jauge = alea(c) * 60;
+      h.jauge = alea(c) * 60; if (c.salle && h.manaMax) h.mana = Math.min(h.manaMax, h.mana + MAGIE.regain);
       const effraye = c.monstres.some((m) => MONSTRES[m.k].peur) || (h.trait === 'noir' && c.mission.sombre);
       if (!h.mort && effraye && !h.brave) { h.peur = 4; h.eutPeur = true; ev.push({ t: 'peur', h: h.id }); }
     }
@@ -444,13 +508,18 @@ export function avancer(c) {
   if (a.k) { // un monstre frappe
     const m = MONSTRES[a.k];
     for (const q of ['feu', 'poison']) if (a[q]?.n > 0) { a[q].n--; if (q === 'feu') a.plaie = Math.max(a.plaie || 0, 1); subir(c, ev, a, a[q].d, q, a[q].de); if (a.pv <= 0) return ev; }
+    if (a.k === 'roi' && (a.appel = (a.appel || 0) + 1) % 3 === 0 && vifs(c).length < 3) { // il rappelle un soldat
+      const S = MONSTRES.squelette, pv = Math.round(S.pv * DIFFICULTE.pv * 0.7), neuf = { k: 'squelette', chef: false, ranime: true, pv, max: pv, atk: S.atk * DIFFICULTE.atk, vit: S.vit, def: S.def, jauge: 0 }, libre = c.monstres.findIndex((x) => x.pv <= 0);
+      if (libre >= 0) c.monstres[libre] = neuf; else c.monstres.push(neuf); ev.push({ t: 'appel', m: c.monstres.indexOf(neuf) }); return ev;
+    }
     let cible = vivants[Math.floor(alea(c) * vivants.length)];
     const garde = vivants.find((h) => h.passifs.includes('rempart'));
     if (m.troll && a.pv < a.max) { if (a.plaie > 0) a.plaie--; else { const s = m.unique ? 9 : 4; a.pv = Math.min(a.max, a.pv + s); ev.push({ t: 'regenere', m: c.monstres.indexOf(a), s, pv: a.pv }); } }
     if (garde && cible.pv < cible.max / 2 && garde.pv > garde.max * 0.3) cible = garde;
     const rage = a.k === 'grumbar' && a.pv < a.max / 2;
     if (rage && !a.rage) { a.rage = true; ev.push({ t: 'rage', m: c.monstres.indexOf(a) }); }
-    const d = Math.max(1, Math.round(a.atk * (0.8 + alea(c) * 0.4) * cons.recu * (rage ? 1.25 : 1) - (cible.bouclier?.casse ? 0 : cible.def)));
+    let d = Math.max(1, Math.round(a.atk * (0.8 + alea(c) * 0.4) * cons.recu * (rage ? 1.25 : 1) - (cible.bouclier?.casse ? 0 : cible.def * (m.magique ? 0.35 : 1))));
+    if (c.voile > 0) { const s = Math.min(c.voile, d); c.voile -= s; d -= s; ev.push({ t: 'absorbe', h: cible.id, d: s, reste: c.voile }); if (!d) { ev.push({ t: 'coup', de: c.monstres.indexOf(a), sur: cible.id, d: 0, pv: cible.pv }); return ev; } }
     cible.pv = Math.max(0, cible.pv - d); c.degats += d;
     ev.push({ t: 'coup', de: c.monstres.indexOf(a), sur: cible.id, d, pv: cible.pv });
     user(cible, 'bouclier', ev); user(cible, 'armure', ev);
@@ -497,7 +566,7 @@ export function avancer(c) {
   if (a.metier === 'soigneur') {
     const b = vivants.reduce((x, y) => (y.pv / y.max < x.pv / x.max ? y : x));
     if (b.pv < b.max * 0.55 && alea(c) < 0.55) {
-      const s = 6 + a.niv * 2; b.pv = Math.min(b.max, b.pv + s);
+      const s = Math.round((6 + a.niv * 2) * (a.arme?.type === 'baton' && !a.arme.casse ? MAGIE.soinBaton : 1)); b.pv = Math.min(b.max, b.pv + s);
       ev.push({ t: 'soin', de: a.id, h: b.id, s, pv: b.pv });
       return ev;
     }
@@ -505,8 +574,9 @@ export function avancer(c) {
   const cibles = c.monstres.filter((m) => m.pv > 0), m = cibles.reduce((x, y) => (y.pv < x.pv ? y : x));
   const arme = a.arme && !a.arme.casse ? a.atk : 0;
   let d = (a.base + arme) * (0.8 + alea(c) * 0.4) * cons.force * (a.bravoure ? 1.2 : 1) * (a.passifs.includes('chasseur') && MONSTRES[m.k].gobelin ? 1.3 : 1)
-    * (a.passifs.includes('bourreau') && MONSTRES[m.k].unique ? 1.2 : 1) * (a.serment === m.k ? 1.3 : 1);
+    * (a.passifs.includes('bourreau') && MONSTRES[m.k].unique ? 1.2 : 1) * (a.serment === m.k ? 1.3 : 1) * (arme && MONSTRES[m.k].mortvivant ? metalDe(a.arme).pur || 1 : 1);
   const rune = arme ? a.arme.rune : null;
+  if (arme && a.mana > 0 && a.arme.type === 'baton') { if (a.peur > 0) { d *= 0.5; a.peur--; } lancerSort(c, ev, a, m, d); user(a, 'arme', ev); return ev; }
   if (rune && MONSTRES[m.k].craint === rune) d *= 1.2;
   const crit = alea(c) < 0.09;
   if (crit) d *= 1.8;
@@ -516,13 +586,14 @@ export function avancer(c) {
   if (arme && a.arme.type === 'hache') m.plaie = 2;
   ev.push({ t: 'frappe', de: a.id, sur: c.monstres.indexOf(m), d, crit, pv: m.pv, rune });
   user(a, 'arme', ev);
-  if (m.pv <= 0) { plus(a.tues, m.k); c.tues.push(m.k); ev.push({ t: 'tue', de: a.id, m: c.monstres.indexOf(m), k: m.k }); }
+  if (m.pv <= 0) abattre(c, ev, m, a, rune === 'lumiere' || (arme && a.arme.metal === 'argent'));
   if (rune) {
     const ok = m.pv > 0 && MONSTRES[m.k].resiste !== rune;
     if (rune === 'feu' && ok) { m.feu = { n: 3, d: d * 0.14, de: a.id }; m.plaie = 2; }
     else if (rune === 'poison' && ok) m.poison = { n: 6, d: d * 0.1, de: a.id };
     else if (rune === 'glace' && ok) { m.jauge -= 18; if (!m.gel) ev.push({ t: 'gel', m: c.monstres.indexOf(m) }); m.gel = true; }
     else if (rune === 'foudre' && alea(c) < 0.45) { const autre = c.monstres.find((x) => x !== m && x.pv > 0) || m; subir(c, ev, autre, d * 0.55, 'foudre', a.id); }
+    else if (rune === 'lumiere') soigner(ev, faible(debout(c)), d * 0.14, rune);
     else if (rune === 'tenebres' && MONSTRES[m.k].resiste !== rune && a.pv < a.max) { const s = Math.min(a.max - a.pv, Math.ceil(d * 0.18)); a.pv += s; ev.push({ t: 'vol', h: a.id, s, pv: a.pv }); }
   }
   return ev;
@@ -559,7 +630,7 @@ export function terminer(e) {
   const c = e.expedition;
   if (!c?.fin) return null;
   const m = c.mission, gagne = c.fin === 'victoire', survivants = c.heros.filter((x) => !x.mort);
-  const b = { fin: c.fin, mission: m.nom, or: 0, rep: 0, fer: 0, acier: 0, tresors: [], lignes: [], morts: [], niveaux: [], retrouve: [], conseil: null, unique: null };
+  const b = { fin: c.fin, mission: m.nom, or: 0, rep: 0, fer: 0, acier: 0, argent: 0, tresors: [], lignes: [], morts: [], niveaux: [], retrouve: [], conseil: null, unique: null };
   e.stats.missions++;
   for (const k of c.tues) plus(e.bestiaire, k);
   if (gagne) {
@@ -570,8 +641,9 @@ export function terminer(e) {
     const place = DENREES.fer.place, libre = (placesMax(e) - placesPrises(e) + Math.ceil(e.fer / place)) * place;
     b.fer = Math.max(0, Math.min(b.fer, libre - e.fer));
     b.acier = m.acier ? Math.max(0, Math.min(entre(e, m.acier), (placesMax(e) - placesPrises(e) - Math.ceil((e.fer + b.fer) / place) + Math.ceil(e.fer / place) + Math.ceil(e.acier / place)) * place - e.acier)) : 0;
+    if (m.argent) { const pl = DENREES.argent.place, occupe = placesPrises(e) - Math.ceil(e.fer / place) - Math.ceil(e.acier / place) - Math.ceil(e.argent / pl) + Math.ceil((e.fer + b.fer) / place) + Math.ceil((e.acier + b.acier) / place); b.argent = Math.max(0, Math.min(entre(e, m.argent), (placesMax(e) - occupe) * pl - e.argent)); }
     for (const [k, min, max, ch] of m.tresor || []) if (alea(e) < ch * chance) for (let n = entre(e, [min, max]); n > 0; n--) {
-      const q = k === 'gemme' ? choix(e, ['rubis', 'saphir', 'emeraude', 'amethyste']) : k, x = b.tresors.find((y) => y[0] === q);
+      const q = HASARDS[k] ? choix(e, HASARDS[k]) : k, x = b.tresors.find((y) => y[0] === q);
       plus(e.tresor, q); if (x) x[1]++; else b.tresors.push([q, 1]);
     }
     if (m.unique) { e.vaincus[m.unique] = { jour: e.jour, par: survivants.map((h) => h.nom) }; b.unique = m.unique; }
@@ -581,7 +653,7 @@ export function terminer(e) {
       e.perdus.splice(e.perdus.indexOf(q), 1);
     }
   }
-  e.or += b.or; e.rep += b.rep; e.fer += b.fer; e.acier += b.acier;
+  e.or += b.or; e.rep += b.rep; e.fer += b.fer; e.acier += b.acier; e.argent += b.argent;
 
   const laisses = [], nomsMorts = [];
   for (const u of c.heros) {
@@ -595,10 +667,12 @@ export function terminer(e) {
       p.etat = Math.round(u[quoi].etat);
       if (!L.armes.some((x) => x.id === p.id)) L.armes.push({ id: p.id, nom: nomPiece(p) });
       if (!p.livre.porteurs.some((x) => x.id === h.id)) p.livre.porteurs.push({ id: h.id, nom: h.nom });
+      const avant = eveil(p);
       if (quoi === 'arme') for (const [k, n] of Object.entries(u.tues)) {
         plus(p.livre.tues, k, n);
         if (MONSTRES[k].unique) p.livre.lignes.push([e.jour, `Abat ${MONSTRES[k].le} dans les mains de ${h.nom}.`]);
       }
+      const ap = eveil(p); if (ap > avant) { const n = (masculin(p) ? EVEIL.nomsM : EVEIL.noms)[ap]; p.livre.lignes.push([e.jour, `S’éveille : ${masculin(p) ? 'le' : 'la'} voilà ${n}. On ${masculin(p) ? 'le' : 'la'} surnomme « ${titrePiece(p)} ».`]); (b.eveils ||= []).push([nomPiece(p), n, titrePiece(p)]); }
     }
     for (const k of Object.keys(u.tues)) if (MONSTRES[k].unique) L.lignes.push([e.jour, `Porte le coup fatal à ${MONSTRES[k].le}.`]);
     h.courage = false; h.bravoure = false;

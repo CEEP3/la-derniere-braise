@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Fabrique de la 3D : à relancer seulement si on change Three.js ou les modèles. Le jeu n'en a pas besoin pour tourner.",
+  "scripts": { "trois": "esbuild trois.js --bundle --minify --format=esm --legal-comments=inline --outfile=../vendor/trois.js", "modeles": "node modeles.mjs" },
+  "dependencies": { "three": "0.188.0", "esbuild": "^0.25.0", "@gltf-transform/core": "^4", "@gltf-transform/functions": "^4", "@gltf-transform/extensions": "^4", "meshoptimizer": "^0.24.0", "sharp": "^0.34.0" }
+}
