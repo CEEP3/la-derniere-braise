@@ -1,8 +1,9 @@
 // Un joueur robot pour vérifier l'équilibre. `adresse` = score moyen à la forge ; `plan` = façon de jouer.
+// `audace` multiplie le risque de mort accepté : 1 = très prudent, 2.5 = joueur ordinaire qui tente sa chance.
 import * as M from '../js/moteur.js';
 import { OBJETS, CLIENTS, RARES, TOUS_METAUX, RUNES, GEMMES } from '../js/donnees.js';
 
-export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', surJour }) {
+export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', audace = 1, surJour }) {
   const e = M.nouvellePartie(graine), h = { graine: graine * 77 + 5 };
   const suivi = { croc: null, grumbar: null, soie: null, gorm: null, dragon: null, morts: 0, commandes: 0, reste: 0, repartis: 0, clients: 0, vides: 0, forgeron: null };
   for (let j = 0; j < jours; j++) {
@@ -44,7 +45,7 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', surJ
       let mieux = null;
       if (prets.length) for (const m of M.missions(e)) {
         if (M.empechement(e, m, prets)) continue;
-        const s = M.estimer(e, m, prets, 'equilibre', 24), seuil = m.unique ? 0.2 : 0.08;
+        const s = M.estimer(e, m, prets, 'equilibre', 24), seuil = (m.unique ? 0.2 : 0.08) * audace;
         if (s.succes > 0.55 && s.mort <= seuil) { const v = m.or[0] + m.rep * 5 + (m.unique ? 200 : 0); if (!mieux || v > mieux.v) mieux = { v, m }; }
       }
       if (mieux) {

@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 0.4.0 (22/12/2026)
+
+**Nouvelle navigation : un écran, une seule chose à faire, sans défiler.**
+
+- Des onglets dans chaque lieu, et le décor se touche (enclume, coffre, étagères, tonneaux, héros…).
+- Forger en trois étapes (objet, matériau, style), avec le bouton « Forger » toujours visible.
+- Pièces en grille avec filtres ; ce qui ne tient pas passe sur une autre page, en glissant le doigt.
+- Personnalisation, fiche de héros, allure, bestiaire et réglages rangés en onglets ; glisser pour changer de héros.
+- Missions sur une carte plein écran ; les galeries profondes y figurent enfin.
+- Pastilles là où quelque chose attend ; la phrase de conseil mène au bon onglet.
+
+**Plus dur, plus lent.**
+
+- Monstres plus forts, héros à terre plus vite perdus et moins souvent relevés.
+- Niveaux deux fois plus longs à gagner ; la lisière n'apprend plus rien après le niveau 2.
+- **Ennemis redoutables** : un meneur plus fort apparaît parfois, contre une prime.
+- **Lieux agités** : gagner souvent au même endroit y renforce les ennemis (et l'or). Le lieu se calme si on l'évite.
+- **Convalescence** : une chute au combat impose deux jours de repos.
+- Recrues de niveau 3 possibles à partir de 150 de réputation, pour remplacer les vétérans perdus.
+
 ## 0.3.0 (22/12/2026)
 
 - **Affluence** : journée calme, ordinaire, foule ou jour de marché. La rumeur l'annonce, mais se trompe parfois.
