@@ -12,3 +12,10 @@
 - **Parties compatibles** : `migrer()` convertit les parties du lot 1 ; `tests/partie-v1.json` le vérifie. Une copie
   d'avant reste dans `localStorage` (`la-derniere-braise:avant-lot-2`).
 - **Décors en calques** : ce qui ne bouge pas n'est peint qu'une fois, pour ménager les téléphones.
+- **Affluence variable** (demande du patron humain) : forger égalait vendre, le stock ne servait à rien. Le nombre de
+  clients change chaque jour ; la rumeur est juste trois fois sur quatre, donc garder du stock est un vrai choix.
+- **Le forgeron double sans geste de plus** : il copie la pièce du joueur, qui n'a pas à forger deux fois à la main.
+- **Personnaliser raconte une aventure** (demande du patron humain, qui n'aimait pas les logos dorés) : la matière, la
+  gemme et la rune viennent des quêtes et ont un effet ; les formes et teintes sont libres et ne changent que l'aspect.
+- **Le forgeron copie en fer** : il ne dépense jamais un matériau rare à la place du joueur.
+- **Une gemme se récupère, une rune se remplace** : on peut essayer sans craindre de gâcher une gemme.

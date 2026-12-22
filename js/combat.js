@@ -1,5 +1,5 @@
 // L'expédition à l'écran : déroule les événements du moteur, avec retraite et potion.
-import { MONSTRES, METIERS } from './donnees.js';
+import { MONSTRES, METIERS, RUNES } from './donnees.js';
 import { decorDonjon, dessinerHeros, dessinerMonstre, lueur } from './dessin.js';
 import { avancer, sonnerRetraite, lancerPotion, retraitePossible, pieceDe } from './moteur.js';
 import { jouer } from './son.js';
@@ -13,7 +13,7 @@ export function jouerExpedition(boite, e, sauver) {
     const toile = boite.querySelector('canvas'), c = toile.getContext('2d'), recit = boite.querySelector('#recit');
     const bR = boite.querySelector('#x-retraite'), bP = boite.querySelector('#x-potion'), bV = boite.querySelector('#x-vite'), bF = boite.querySelector('#x-fin');
     let vite = 1, attente = 0.9, avant = 0, t = 0, vivant = true, H = 500, ech = 1, sortie = 0;
-    const anim = {}, chiffres = [], eclats = [], arcs = [], voiles = { noir: 1, rouge: 0 }; let secousse = 0, entree = 0;
+    const anim = {}, chiffres = [], eclats = [], arcs = [], eclairs = [], voiles = { noir: 1, rouge: 0 }; let secousse = 0, entree = 0;
     const reel = (id) => e.heros.find((h) => h.id === id);
     const A = (k) => (anim[k] ||= { coup: 0, touche: 0, mort: 0 });
     const corps = x.heros.map((u) => reel(u.id)), nom = (id) => x.heros.find((h) => h.id === id).nom;
@@ -37,10 +37,15 @@ export function jouerExpedition(boite, e, sauver) {
         const h = k.h ? nom(k.h) : '', u = k.h && x.heros[iH(k.h)];
         if (k.t === 'salle') { for (const q of Object.keys(anim)) if (q[0] === 'm') delete anim[q]; const l = x.mission.salles[k.n].map((q) => MONSTRES[q].nom); dire(`Salle ${k.n + 1} sur ${x.mission.salles.length} : ${l.join(', ')}.`); attente = 1.5; voiles.noir = 1; entree = 1; }
         else if (k.t === 'peur') { dire(`${h} tremble de peur !`); chiffre('Peur !', placeH(iH(k.h)), '#c9a6ff', 20); jouer('peur'); attente = 1; }
-        else if (k.t === 'frappe') { A('h' + k.de).coup = 1; A('m' + k.sur).touche = 1; arcs.push({ p: placeM(k.sur, M.length), t: 0, dir: 1, crit: k.crit }); gerbe(placeM(k.sur, M.length), k.crit ? '#ffd65a' : '#fff2d0', k.crit ? 20 : 8); if (k.crit) secousse = 7; chiffre(k.crit ? `${k.d} !` : k.d, placeM(k.sur, M.length), k.crit ? '#ffd65a' : '#fff', k.crit ? 34 : 24); jouer('frappe'); if (k.crit) dire(`Coup magistral de ${nom(k.de)} !`); }
+        else if (k.t === 'frappe') { A('h' + k.de).coup = 1; A('m' + k.sur).touche = 1; arcs.push({ p: placeM(k.sur, M.length), t: 0, dir: 1, crit: k.crit, coul: k.rune && RUNES[k.rune].coul }); gerbe(placeM(k.sur, M.length), k.rune ? RUNES[k.rune].coul : k.crit ? '#ffd65a' : '#fff2d0', k.crit ? 20 : k.rune ? 14 : 8); if (k.crit) secousse = 7; chiffre(k.crit ? `${k.d} !` : k.d, placeM(k.sur, M.length), k.crit ? '#ffd65a' : '#fff', k.crit ? 34 : 24); jouer('frappe'); if (k.crit) dire(`Coup magistral de ${nom(k.de)} !`); }
         else if (k.t === 'tue') { A('m' + k.m).mort = 0.01; gerbe(placeM(k.m, M.length), '#b8a8c8', 22, 90); if (MONSTRES[k.k].unique) { secousse = 14; attente = 1.8; } dire(`${nom(k.de)} abat ${MONSTRES[k.k].le}.`); }
         else if (k.t === 'coup') { A('m' + k.de).coup = 1; A('h' + k.sur).touche = 1; arcs.push({ p: placeH(iH(k.sur)), t: 0, dir: -1, crit: k.d > 18 }); gerbe(placeH(iH(k.sur)), '#ff7a5c', 8); secousse = Math.min(9, 2 + k.d / 4); chiffre(`-${k.d}`, placeH(iH(k.sur)), '#ff8d76'); jouer('coup'); }
         else if (k.t === 'soin') { dire(`${nom(k.de)} soigne ${h}.`); chiffre(`+${k.s}`, placeH(iH(k.h)), '#8fd18a'); gerbe(placeH(iH(k.h)), '#9df0a0', 14, 60); jouer('soin'); }
+        else if (k.t === 'element') { const q = placeM(k.m, M.length), R = RUNES[k.q]; A('m' + k.m).touche = 0.7; gerbe(q, R.coul, 16, 100); chiffres.push({ txt: `${k.d}`, x: q[0] + 26, y: q[1] - 66, coul: R.coul, gros: 20, t }); if (k.q === 'foudre') { eclairs.push({ x: q[0], y: q[1] - 40, t: 0 }); jouer('frappe'); } }
+        else if (k.t === 'gel') { chiffre('Ralenti', placeM(k.m, M.length), RUNES.glace.coul, 18); }
+        else if (k.t === 'vol') { chiffre(`+${k.s}`, placeH(iH(k.h)), RUNES.tenebres.coul, 20); gerbe(placeH(iH(k.h)), RUNES.tenebres.coul, 10, 60); }
+        else if (k.t === 'souffle') { dire('Cendrefeu crache un torrent de flammes !'); voiles.rouge = 0.9; secousse = 12; for (let i = 0; i < x.heros.length; i++) gerbe(placeH(i), '#ff8a2a', 22, 150); jouer('coup'); attente = 1.2; }
+        else if (k.t === 'brulure') { A('h' + k.h).touche = 1; chiffre(`-${k.d}`, placeH(iH(k.h)), '#ff9a4a', 20); }
         else if (k.t === 'venin') { dire(`${h} : le venin le brûle !`.replace(' le brûle', ' agit')); chiffre('Venin', placeH(iH(k.h)), '#a8e85a', 20); }
         else if (k.t === 'poison') { chiffre(`-${k.d}`, placeH(iH(k.h)), '#a8e85a', 18); }
         else if (k.t === 'toile') { dire(`Une toile emprisonne ${h} !`); chiffre('Toile !', placeH(iH(k.h)), '#eef4f6', 22); attente = 1; }
@@ -85,6 +90,8 @@ export function jouerExpedition(boite, e, sauver) {
         const a = A('m' + i); if (a.mort >= 1 || (m.pv <= 0 && !a.mort)) return;
         const [px, py] = placeM(i, x.monstres.length); c.globalAlpha = 1 - a.mort;
         const s = (x.monstres.length > 2 ? 0.86 : 1.08) / Math.max(1, MONSTRES[m.k].taille / 1.55); dessinerMonstre(c, m.k, px - a.coup * 26 + a.touche * 9 + entree * entree * 70, py + a.mort * 12, s, t, { coup: a.coup, rage: m.rage }); c.globalAlpha = 1;
+        for (const q of ['feu', 'poison']) if (m.pv > 0 && m[q]?.n > 0) lueur(c, px, py - 42, 52, RUNES[q].rvb, 0.34 + Math.sin(t * 7) * 0.1);
+        if (m.pv > 0 && m.gel) lueur(c, px, py - 20, 46, RUNES.glace.rvb, 0.3);
         if (m.pv > 0) vie(px, py + 10, m.pv, m.max, MONSTRES[m.k].unique ? 110 : 42, '#e0705a');
       });
       x.heros.forEach((u, i) => {
@@ -97,7 +104,8 @@ export function jouerExpedition(boite, e, sauver) {
         if (u.bravoure) lueur(c, px, py - 45, 48, '255,190,80', 0.22);
         if (!marche && !u.mort) { vie(px, py + 10, u.pv, u.max, 46, u.pv < u.max * 0.3 ? '#ffb347' : '#8fd18a'); c.font = '700 13px system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#120a0b'; c.strokeText(u.nom.slice(0, 11), px, py + 31); c.fillStyle = '#f6e7c8'; c.fillText(u.nom.slice(0, 11), px, py + 31); }
       });
-      for (let i = arcs.length - 1; i >= 0; i--) { const a = arcs[i]; a.t += dt * 4.5 * Math.sqrt(vite); if (a.t >= 1) { arcs.splice(i, 1); continue; } const [px, py] = a.p, R = a.crit ? 58 : 42; c.save(); c.globalCompositeOperation = 'lighter'; c.translate(px - a.dir * 8, py - 50); c.scale(a.dir, 1); c.globalAlpha = 1 - a.t; c.fillStyle = a.dir > 0 ? (a.crit ? '#ffd65a' : '#dbeeff') : '#ff8a66'; const u = -1.5 + a.t * 1.1, v = u + 1.7; c.beginPath(); c.arc(0, 0, R, u, v); c.arc(-9, 0, R * 0.86, v, u, true); c.fill(); c.restore(); }
+      for (let i = arcs.length - 1; i >= 0; i--) { const a = arcs[i]; a.t += dt * 4.5 * Math.sqrt(vite); if (a.t >= 1) { arcs.splice(i, 1); continue; } const [px, py] = a.p, R = a.crit ? 58 : 42; c.save(); c.globalCompositeOperation = 'lighter'; c.translate(px - a.dir * 8, py - 50); c.scale(a.dir, 1); c.globalAlpha = 1 - a.t; c.fillStyle = a.coul ? a.coul : a.dir > 0 ? (a.crit ? '#ffd65a' : '#dbeeff') : '#ff8a66'; const u = -1.5 + a.t * 1.1, v = u + 1.7; c.beginPath(); c.arc(0, 0, R, u, v); c.arc(-9, 0, R * 0.86, v, u, true); c.fill(); c.restore(); }
+      for (let i = eclairs.length - 1; i >= 0; i--) { const q = eclairs[i]; q.t += dt * 3; if (q.t > 1) { eclairs.splice(i, 1); continue; } c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1 - q.t; c.lineJoin = 'round'; for (const [w, coul] of [[8, 'rgba(255,220,80,.5)'], [2.6, '#fffbe0']]) { c.lineWidth = w; c.strokeStyle = coul; c.beginPath(); c.moveTo(q.x + 20, 0); for (let j = 1; j < 8; j++) c.lineTo(q.x + Math.sin(j * 5.3 + q.x) * 18, q.y * j / 7); c.stroke(); } c.restore(); }
       for (let i = eclats.length - 1; i >= 0; i--) { const q = eclats[i]; q.t += dt; if (q.t > q.d) { eclats.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; c.globalAlpha = 1 - q.t / q.d; c.fillStyle = q.coul; c.beginPath(); c.arc(q.x, q.y, q.r, 0, 6.3); c.fill(); } c.globalAlpha = 1;
       c.restore();
       if (voiles.rouge > 0) { const g = c.createRadialGradient(180, H / 2, 80, 180, H / 2, H * 0.62); g.addColorStop(0, 'rgba(150,10,0,0)'); g.addColorStop(1, `rgba(150,10,0,${voiles.rouge * 0.6})`); c.fillStyle = g; c.fillRect(0, 0, 360, H); }
