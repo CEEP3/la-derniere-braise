@@ -66,4 +66,4 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 @media (prefers-reduced-motion:reduce){#fenetre{animation:none}#bulle{transition:none}}
 @media (max-height:640px){#scene{height:27dvh}}
 
-.apercu{position:sticky;top:-16px;z-index:2;width:140px;margin:0 auto;border-radius:0 0 70px 70px;background:radial-gradient(closest-side,rgba(58,36,28,.96) 70%,rgba(58,36,28,0))}
+.apercu{position:sticky;top:-18px;z-index:2;margin:-18px -16px 0;padding:8px 0 4px;background:#432b20;border-bottom:1px solid var(--bord)}.apercu canvas{width:132px;height:132px;vertical-align:top}

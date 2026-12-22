@@ -12,6 +12,36 @@ export const METAUX = {
   acier: { nom: 'Acier', de: 'en acier', force: 1.32, prix: 1.65, usure: 0.7, apres: 'grumbar', annonce: 'Après Grumbar' },
 };
 
+// Matériaux rapportés de quête. Une pièce demande 2 matériaux, plus la moitié du fer habituel.
+export const RARES = {
+  os: { nom: 'Os de loup blanc', de: 'en os de loup blanc', force: 1.2, prix: 1.5, usure: 0.9, vit: 1, effet: 'léger, agit plus vite' },
+  obsidienne: { nom: 'Obsidienne', de: 'en obsidienne', force: 1.5, prix: 2, usure: 1.5, vit: 0, effet: 'redoutable, mais s’use vite' },
+  chitine: { nom: 'Chitine', de: 'en chitine', force: 1.38, prix: 1.9, usure: 0.5, vit: 1, effet: 'légère et presque inusable' },
+  pierre: { nom: 'Pierre de troll', de: 'en pierre de troll', force: 1.62, prix: 2.2, usure: 0.5, vit: -1, effet: 'lourde et très solide' },
+  dragon: { nom: 'Écailles de dragon', de: 'en écailles de dragon', force: 1.95, prix: 3.4, usure: 0.4, vit: 0, effet: 'le plus puissant des matériaux' },
+};
+export const RARES_PAR_PIECE = 2;
+export const TOUS_METAUX = { ...METAUX, ...RARES };
+// Gemmes à sertir. Une par pièce, récupérable.
+export const GEMMES = {
+  rubis: { nom: 'Rubis', effet: '+2 de force', prix: 25, coul: '#e0344a', atk: 2 },
+  saphir: { nom: 'Saphir', effet: 'agit plus vite', prix: 25, coul: '#3f7df0', vit: 1 },
+  emeraude: { nom: 'Émeraude', effet: '+5 points de vie', prix: 25, coul: '#2fbf6b', pv: 5 },
+  amethyste: { nom: 'Améthyste', effet: 'chasse la peur', prix: 35, coul: '#a45be8', brave: true },
+  diamant: { nom: 'Diamant', effet: '+1 de force et de protection, très cher', prix: 80, coul: '#d9f4ff', atk: 1, def: 1 },
+};
+// Runes d'enchantement. Sur une arme : l'effet. Sur un bouclier ou une armure : l'attaquant prend un retour de l'élément.
+export const RUNES = {
+  feu: { nom: 'Feu', de: 'de feu', effet: 'brûle l’ennemi, empêche les trolls de guérir', coul: '#ff7a2a', rvb: '255,110,30' },
+  foudre: { nom: 'Foudre', de: 'de foudre', effet: 'peut frapper un second ennemi', coul: '#ffe45c', rvb: '255,225,90' },
+  poison: { nom: 'Poison', de: 'de poison', effet: 'ronge l’ennemi pendant longtemps', coul: '#93e83f', rvb: '130,230,60' },
+  glace: { nom: 'Glace', de: 'de glace', effet: 'ralentit l’ennemi', coul: '#8fe3ff', rvb: '120,215,255' },
+  tenebres: { nom: 'Ténèbres', de: 'de ténèbres', effet: 'vole de la vie', coul: '#b06cff', rvb: '150,80,255' },
+};
+export const PRIX_RUNE = 30;
+export const RIPOSTE = 0.2;
+export const TRESORS = { ...RARES, ...GEMMES, ...Object.fromEntries(Object.entries(RUNES).map(([k, x]) => [k, { ...x, nom: `Essence ${x.de}` }])), gemme: { nom: 'Gemme au hasard' } };
+
 export const QUALITES = [
   { nom: 'grossière', nomM: 'grossier', seuil: 0, prix: 0.55, force: 0.7, usure: 5, couleur: '#a79a8a' },
   { nom: 'correcte', nomM: 'correct', seuil: 0.4, prix: 1, force: 1, usure: 3, couleur: '#e8dcc4' },
@@ -37,6 +67,16 @@ export const GARNITURES = {
   bouclier: { nom: 'Motif', choix: ['Chevron', 'Uni', 'Croix', 'Quartiers', 'Rayures', 'Bande'] },
   armure: { nom: 'Bordure', choix: ['#d6a13c', '#d5dbe2', '#b5652f', '#2b2a30', '#8c2f2f', '#2f4a7a'] },
 };
+// La monture : garde de l'épée, pointe de la hache, umbo du bouclier, épaulières de l'armure.
+export const MONTURES = {
+  epee: { nom: 'Garde', choix: ['Droite', 'Courbe', 'Ailes', 'Crocs', 'Disque', 'Croissant'] },
+  hache: { nom: 'Pointe', choix: ['Sans', 'Pique', 'Crochet', 'Boule'] },
+  bouclier: { nom: 'Centre', choix: ['Rond', 'Pique', 'Losange', 'Soleil'] },
+  armure: { nom: 'Épaulières', choix: ['Sans', 'Rondes', 'Pointes', 'Ailes'] },
+};
+export const TEINTES_MONTURE = ['#d6a13c', '#8b8580', '#d5dbe2', '#b5652f', '#34323c', '#a3332f', '#35589a', '#2f7d5b'];
+export const montureDe = (p) => p.monture ?? (p.type === 'epee' && p.qualite >= 2 ? 1 : 0);
+export const teinteDe = (p) => p.teinte ?? (p.qualite >= 2 ? 0 : 1);
 export const NOMS_PIECES = {
   f: ['Aube-Rouge', 'Mordante', 'Veilleuse', 'Brise-Nuit', 'La Têtue', 'Cendrillarde', 'Dent-de-Givre', 'Promesse', 'La Juste', 'Tisonne', 'Vieille-Rancune', 'Belle-Humeur'],
   m: ['Rempart', 'Tient-Bon', 'Le Têtu', 'Mur-de-Braise', 'Grand-Calme', 'Bon-Voisin', 'Dernier-Mot', 'Vieux-Chêne', 'Lune-Pleine', 'Pas-Aujourd’hui'],
@@ -141,7 +181,7 @@ export const CELLIER = {
 };
 
 // Titre gagné au niveau 5, selon le monstre le plus souvent vaincu.
-export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobelin: 'Fléau des gobelins', brute: 'Brise-Brutes', ombre: 'Chasse-Ombres', araignee: 'Tranche-Toile', bandit: 'Justice des routes', trollin: 'Brise-Trolls' };
+export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobelin: 'Fléau des gobelins', brute: 'Brise-Brutes', ombre: 'Chasse-Ombres', araignee: 'Tranche-Toile', bandit: 'Justice des routes', trollin: 'Brise-Trolls', golem: 'Brise-Cristal', dragonnet: 'Chasse-Dragons' };
 
 // --- Commandes et apprentis ---
 export const COMMANDES = { rep: 20, max: 2, chance: 0.6, prime: 1.5, repGain: 5, repPerte: 6,
@@ -184,6 +224,15 @@ Object.assign(MONSTRES, {
   gorm: { nom: 'Gorm, troll du vieux pont', le: 'Gorm', pv: 520, atk: 32, vit: 8, def: 4, taille: 1.85, peur: true, troll: true, unique: true, pouvoir: 'Sa chair se referme sans cesse, sauf sous les coups de hache.', desc: 'Il réclame un droit de passage. Personne n’a jamais eu la monnaie.' },
 });
 
+Object.assign(MONSTRES, {
+  golem: { nom: 'Golem de cristal', le: 'un golem de cristal', pv: 80, atk: 17, vit: 6, def: 4, taille: 1.15, desc: 'Des gemmes ont poussé autour d’une colère très ancienne.' },
+  dragonnet: { nom: 'Jeune dragon', le: 'un jeune dragon', pv: 88, atk: 23, vit: 11, def: 4, taille: 0.85, desc: 'Il crache plus de fumée que de flammes. Pour l’instant.' },
+  dragon: { nom: 'Cendrefeu, le dragon', le: 'Cendrefeu', pv: 760, atk: 36, vit: 9, def: 5, taille: 1.6, peur: true, souffle: true, unique: true, pouvoir: 'Son souffle brûle toute l’équipe.', desc: 'Les crêtes étaient vertes, avant qu’il s’y endorme.' },
+});
+// Forces et faiblesses face aux runes.
+for (const [k, craint, resiste] of [['loup', 'feu'], ['croc', 'feu', 'glace'], ['gobelin', 'poison'], ['brute', 'poison'], ['grumbar', 'poison'], ['ombre', 'foudre', 'tenebres'], ['araignee', 'feu', 'poison'], ['soie', 'feu', 'poison'],
+  ['trollin', 'feu'], ['gorm', 'feu', 'glace'], ['golem', 'foudre', 'poison'], ['dragonnet', 'glace', 'feu'], ['dragon', 'glace', 'feu'], ['bandit', 'tenebres']]) Object.assign(MONSTRES[k], { craint, resiste });
+
 export const MISSIONS = {
   lisiere: { nom: 'La lisière', lieu: 'à la lisière', decor: 'foret', salles: [['rat'], ['rat', 'rat'], ['loup']], or: [9, 15], rep: 1, fer: [1, 3], mortel: false, xp: 1,
     texte: 'Des bêtes rôdent près des champs. Idéal pour former une recrue.' },
@@ -204,6 +253,22 @@ export const MISSIONS = {
   col: { nom: 'Le col enneigé', lieu: 'dans le col enneigé', decor: 'col', salles: [['loup', 'loup', 'loup'], ['trollin', 'bandit'], ['trollin', 'trollin']], or: [150, 200], rep: 12, fer: [0, 0], acier: [4, 8], mortel: true, xp: 1, apres: 'gorm',
     texte: 'Au-delà du pont, la montagne. Les trolls y descendent quand le vent tourne.' },
 };
+
+Object.assign(MISSIONS, {
+  grotte: { nom: 'La grotte aux cristaux', lieu: 'dans la grotte aux cristaux', decor: 'grotte', sombre: true, salles: [['rat', 'rat', 'rat'], ['golem'], ['golem', 'gobelin']], or: [30, 45], rep: 5, fer: [1, 3], mortel: true, xp: 1, apres: 'croc',
+    texte: 'Des gemmes grosses comme le pouce, gardées par ce qui a poussé avec elles.' },
+  cretes: { nom: 'Les crêtes brûlées', lieu: 'sur les crêtes brûlées', decor: 'volcan', salles: [['dragonnet'], ['bandit', 'bandit'], ['dragonnet', 'dragonnet']], or: [130, 180], rep: 11, fer: [0, 0], acier: [2, 5], mortel: true, xp: 1, apres: 'soie',
+    texte: 'De jeunes dragons y muent. Leurs écailles valent plus cher que l’or.' },
+  antre: { nom: 'L’antre de Cendrefeu', lieu: 'dans l’antre de Cendrefeu', decor: 'volcan', salles: [['dragonnet', 'dragonnet'], ['dragon']], or: [600, 700], rep: 120, fer: [0, 0], acier: [8, 12], mortel: true, xp: 3, unique: 'dragon', niveau: 5, apres: 'gorm',
+    texte: 'Le dragon dort sur un trésor. Une rune de glace ne serait pas de trop.' },
+});
+// Ce que chaque mission peut rapporter : [trésor, minimum, maximum, chance].
+for (const [k, l] of Object.entries({
+  route: [['gemme', 1, 1, 0.15]], croc: [['os', 4, 4, 1], ['glace', 1, 1, 1]], mine: [['feu', 2, 2, 1], ['rubis', 1, 1, 1]], grotte: [['gemme', 1, 2, 1], ['diamant', 1, 1, 0.2]],
+  galeries: [['obsidienne', 1, 2, 0.8], ['tenebres', 1, 1, 0.35]], marais: [['chitine', 1, 2, 0.8], ['poison', 1, 1, 0.35]], soie: [['chitine', 4, 4, 1], ['poison', 2, 2, 1], ['amethyste', 1, 1, 1]],
+  pont: [['pierre', 4, 4, 1], ['foudre', 2, 2, 1]], col: [['pierre', 1, 2, 0.7], ['os', 1, 2, 0.5], ['glace', 1, 1, 0.35], ['foudre', 1, 1, 0.35]],
+  cretes: [['dragon', 1, 2, 0.8], ['feu', 1, 1, 0.4]], antre: [['dragon', 8, 8, 1], ['feu', 3, 3, 1], ['diamant', 2, 2, 1]],
+})) MISSIONS[k].tresor = l;
 
 export const CONSIGNES = {
   prudent: { nom: 'Prudent', effet: 'Se replie dès que quelqu’un va mal', force: 1, recu: 1, or: 1 },

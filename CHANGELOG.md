@@ -5,8 +5,15 @@
 - **Affluence** : journée calme, ordinaire, foule ou jour de marché. La rumeur l'annonce, mais se trompe parfois.
 - Bilan du soir à la boutique : ventes, clients repartis les mains vides, stock restant.
 - **Forgeron** à embaucher (15 de réputation) : il refait chaque pièce forgée, contre du métal et 4 or.
-- **Personnalisation** : 4 formes par type de pièce, 10 couleurs, poignée, motif ou bordure, gravure, idées de noms.
-  Le dernier choix devient la marque de la maison.
+- **Matériaux de quête** : os de loup blanc, obsidienne, chitine, pierre de troll, écailles de dragon. Chacun a son
+  aspect et ses effets.
+- **Gemmes** à sertir (rubis, saphir, émeraude, améthyste, diamant), récupérables.
+- **Runes** de feu, foudre, poison, glace et ténèbres : gravées sur la pièce, avec aura animée et effet en combat.
+  Les monstres ont des faiblesses, notées dans le bestiaire.
+- **Formes** : lame, tête de hache, bouclier, armure ; garde, pointe, centre ou épaulières, avec 8 teintes ;
+  poignée, motif ou bordure ; idées de noms. Le dernier choix devient la marque de la maison.
+- **Trois lieux** : la grotte aux cristaux, les crêtes brûlées et l'antre de Cendrefeu, le dragon (niveau 5 exigé).
+- Chaque mission annonce ce qu'elle peut rapporter.
 
 ## 0.2.0 (lot 2, 22/12/2026)
 

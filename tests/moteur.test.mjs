@@ -130,11 +130,31 @@ test('le stock non vendu reste, les clients non servis sont comptés', () => {
 });
 test('le forgeron double la forge, avec son métal et sa solde', () => {
   const e = M.nouvellePartie(1); assert.ok(M.embaucherForgeron(e)); e.rep = 15; e.or = 100; assert.equal(M.embaucherForgeron(e), null); assert.ok(M.embaucherForgeron(e));
-  const p = M.forger(e, { type: 'epee', style: 'leger', score: 0.9, pommeau: 3, forme: 2, gravure: 1, nom: 'Aube' }), d = M.seconder(e, p).piece;
-  assert.equal(e.fer, 4); assert.equal(e.or, 6); assert.equal(e.forgees, 1); assert.equal(d.qualite, 2); assert.equal(d.forme, 2); assert.equal(d.nom, ''); assert.notEqual(d.id, p.id); assert.notEqual(d.livre, p.livre);
+  const p = M.forger(e, { type: 'epee', style: 'leger', score: 0.9, pommeau: 3, forme: 2, monture: 3, nom: 'Aube' }), d = M.seconder(e, p).piece;
+  assert.equal(e.fer, 4); assert.equal(e.or, 6); assert.equal(e.forgees, 1); assert.equal(d.qualite, 2); assert.equal(d.forme, 2); assert.equal(d.monture, 3); assert.equal(d.nom, ''); assert.notEqual(d.id, p.id); assert.notEqual(d.livre, p.livre);
   const q = M.forger(e, { type: 'epee', style: 'solide', score: 0.5 }); assert.ok(M.seconder(e, q).raison); e.forgeron.actif = false; assert.equal(M.seconder(e, q), null);
 });
 test('une partie de la 0.2.0 est complétée', () => {
   const e = M.nouvellePartie(4); M.forger(e, { type: 'epee', style: 'solide', score: 0.5 }); for (const k of ['affluence', 'presage', 'affluenceDemain', 'presageDemain', 'comptoir', 'forgeron', 'marque']) delete e[k]; delete e.pieces[0].forme;
   M.migrer(e); assert.equal(e.pieces[0].forme, 0); M.orner(e, e.pieces[0], 'forme', 3); assert.equal(e.marque.epee.forme, 3); M.ouvrir(e); M.passerNuit(e); assert.ok(e.affluence);
 });
+
+import { RARES, RUNES, GEMMES } from '../js/donnees.js';
+test('matériaux de quête : gagnés, dépensés, jamais par le forgeron', () => {
+  const { e } = guilde(5, 1, 2); e.heros.forEach((h) => { h.pv = M.pvMax(h); }); e.graine = 11; const ids = e.heros.map((h) => h.id);
+  M.partir(e, 'croc', ids, 'equilibre'); const b = finir(e); assert.equal(b.fin, 'victoire'); assert.equal(e.tresor.os, 4); assert.equal(e.tresor.glace, 1);
+  e.fer = 20; e.or = 100; e.outils.reserve = 3; e.forgeron = { nom: 'X', actif: true, faites: 0 };
+  const p = M.forger(e, { type: 'bouclier', style: 'solide', score: 0.7, metal: 'os' }), d = M.seconder(e, p).piece; assert.equal(e.tresor.os, 2); assert.equal(e.fer, 14); assert.equal(d.metal, 'fer'); assert.ok(M.defense(p) > M.defense(d));
+  assert.match(M.peutForger(e, 'epee', 'dragon'), /écailles/); assert.equal(M.refondre(e, p.id), null); assert.equal(e.tresor.os, 3);
+});
+test('gemmes récupérables, runes à usage unique', () => {
+  const e = M.nouvellePartie(1), p = M.forger(e, { type: 'epee', style: 'solide', score: 0.7 }); e.or = 100; e.tresor = { rubis: 1, diamant: 1, feu: 1 }; const v = M.valeur(e, p);
+  assert.equal(M.sertir(e, p, 'rubis'), null); assert.equal(M.sertir(e, p, 'diamant'), null); assert.equal(e.tresor.rubis, 1); assert.equal(e.tresor.diamant, 0); assert.ok(M.sertir(e, p, 'saphir'));
+  assert.equal(M.enchanter(e, p, 'feu'), null); assert.equal(e.or, 70); assert.ok(M.enchanter(e, p, 'glace')); assert.ok(M.valeur(e, p) > v + 80);
+});
+test('chaque rune aide au combat, sur une arme comme sur un bouclier', () => {
+  const essai = (rune, quoi) => { const { e, ids } = guilde(3, 0.7, 2); e.vaincus = { croc: 1, grumbar: 1 }; let pris = 0, gagnes = 0; for (const h of e.heros) { h.metier = 'guerrier'; h.trait = 'courageux'; h.pv = M.pvMax(h); if (rune) M.pieceDe(e, h[quoi]).rune = rune; }
+    for (let g = 1; g <= 200; g++) { const c = M.creerCombat(e, { ...MISSIONS.galeries, id: 'x', salles: [['bandit', 'bandit'], ['brute', 'loup']] }, ids, 'equilibre', g * 7919); while (!c.fin) M.avancer(c); gagnes += c.fin === 'victoire'; pris += c.heros.reduce((n, h) => n + Math.max(0, h.pv), 0); } return gagnes * 1000 + pris; };
+  for (const q of ['arme', 'bouclier']) { const nu = essai(null, q); for (const k of Object.keys(RUNES)) assert.ok(essai(k, q) > nu, `${k} sur ${q}`); }
+});
+test('les trésors annoncés existent', () => { const ok = { ...RARES, ...RUNES, ...GEMMES, gemme: 1 }; for (const m of Object.values(MISSIONS)) for (const [k] of m.tresor || []) assert.ok(ok[k], k); });
