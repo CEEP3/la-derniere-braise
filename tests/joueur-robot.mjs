@@ -1,22 +1,27 @@
 // Un joueur robot pour vérifier l'équilibre. `adresse` = score moyen à la forge ; `plan` = façon de jouer.
 import * as M from '../js/moteur.js';
-import { OBJETS, CLIENTS, TAILLE_EQUIPE, TAILLE_GUILDE } from '../js/donnees.js';
+import { OBJETS, CLIENTS } from '../js/donnees.js';
 
 export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', surJour }) {
   const e = M.nouvellePartie(graine), h = { graine: graine * 77 + 5 };
-  const suivi = { croc: null, grumbar: null, morts: 0, ventesParJour: [] };
+  const suivi = { croc: null, grumbar: null, soie: null, gorm: null, morts: 0, commandes: 0, ventesParJour: [] };
   for (let j = 0; j < jours; j++) {
     const equipeur = plan !== 'vendeur';
     while (e.or > 45 && e.fer < 10 && !M.acheter(e, 'fer'));
     if (e.or >= 16 && e.fer < 4) M.acheter(e, 'fer');
+    const acier = !!e.vaincus.grumbar, armures = !!e.vaincus.croc;
+    while (acier && e.or > 120 && e.acier < 14 && !M.acheter(e, 'acier'));
     for (let i = 0; i < 6; i++) {
-      const besoin = equipeur && e.heros.find((x) => !x.arme || !x.bouclier);
+      const besoin = equipeur && e.heros.find((x) => !x.arme || !x.bouclier || (armures && !x.armure));
       const dispo = (t) => M.enReserve(e).filter((p) => p.type === t).length;
-      const type = besoin ? (!besoin.arme ? 'epee' : 'bouclier') : ['epee', 'hache', 'bouclier'].sort((a, b) => dispo(a) - dispo(b))[0];
+      const type = besoin ? (!besoin.arme ? (besoin.id % 2 ? 'epee' : 'hache') : !besoin.bouclier ? 'bouclier' : 'armure') : ['epee', 'hache', 'bouclier', ...(armures ? ['armure'] : [])].sort((a, b) => dispo(a) - dispo(b))[0];
       const score = Math.max(0, Math.min(1, adresse + (M.alea(h) - 0.5) * 0.35));
-      if (!M.forger(e, { type, style: 'solide', score, pommeau: 0 })) break;
+      if (!M.forger(e, { type, style: 'solide', score, pommeau: 0, metal: acier && e.acier >= OBJETS[type].fer ? 'acier' : 'fer' })) break;
       if (equipeur) equiperTous(e);
     }
+    for (const c of [...e.commandes]) { M.accepterCommande(e, c.id); for (const p of M.livrables(e, c)) if (e.commandes.includes(c) && M.livrer(e, c.id, p.id)?.prix) suivi.commandes++; }
+    if (!M.embaucher(e)) e.apprentis.at(-1).neuf = true;
+    for (const a of e.apprentis) if (!a.type) M.confier(e, a.id, ['epee', 'bouclier', 'hache'].find((t) => M.maitrise(e, t)) || null, 'fer');
     M.ouvrir(e);
     while (e.clients.length) {
       const c = e.clients[0];
@@ -28,10 +33,10 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', surJ
     }
     for (const k of ['fourneau', 'enclume', 'reserve']) if (e.or > (M.prixOutil(e, k) ?? 1e9) + 60) M.ameliorer(e, k);
     if (equipeur) {
-      while (e.heros.length < Math.min(3, TAILLE_GUILDE) && e.candidats.length && e.or >= M.prixRecrue(e, e.candidats[0]) + (e.heros.length ? 30 : 0)) M.recruter(e, e.candidats[0].id);
+      while (e.heros.length < Math.min(M.tailleEquipe(e) + 1, M.tailleGuilde(e)) && e.candidats.length && e.or >= M.prixRecrue(e, e.candidats[0]) + (e.heros.length ? 30 : 0)) M.recruter(e, e.candidats[0].id);
       equiperTous(e);
-      for (const x of e.heros) { if (x.choixPassif) M.choisirPassif(e, x.id, x.choixPassif[0]); for (const q of ['arme', 'bouclier']) if (x[q] && M.pieceDe(e, x[q]).etat < 55) M.reparer(e, x[q]); }
-      const prets = e.heros.filter((x) => !M.blesse(x) && x.arme).sort((a, b) => b.niv - a.niv || b.pv - a.pv).slice(0, TAILLE_EQUIPE).map((x) => x.id);
+      for (const x of e.heros) { if (x.choixPassif) M.choisirPassif(e, x.id, x.choixPassif[0]); for (const y of M.elevesPossibles(e, x).slice(0, 1)) M.prendreEleve(e, x.id, y.id); for (const q of ['arme', 'bouclier', 'armure']) if (x[q] && M.pieceDe(e, x[q]).etat < 55) M.reparer(e, x[q]); }
+      const prets = e.heros.filter((x) => !M.blesse(x) && x.arme).sort((a, b) => b.niv - a.niv || b.pv - a.pv).slice(0, M.tailleEquipe(e)).map((x) => x.id);
       let mieux = null;
       if (prets.length) for (const m of M.missions(e)) {
         if (M.empechement(e, m, prets)) continue;
@@ -51,8 +56,8 @@ export function jouer({ graine, jours = 40, adresse = 0.65, plan = 'mixte', surJ
   return { e, suivi };
 }
 function equiperTous(e) {
-  for (const x of e.heros) for (const q of ['arme', 'bouclier']) {
-    const force = (p) => p.qualite * 10 + p.etat / 20;
+  for (const x of e.heros) for (const q of ['arme', 'bouclier', 'armure']) {
+    const force = (p) => p.qualite * 10 + (p.metal === 'acier' ? 13 : 0) + p.etat / 20;
     const mieux = M.enReserve(e).filter((p) => OBJETS[p.type].emplacement === q).sort((a, b) => force(b) - force(a))[0];
     if (mieux && (!x[q] || force(mieux) > force(M.pieceDe(e, x[q])) + 5)) M.equiper(e, x.id, q, mieux.id);
   }

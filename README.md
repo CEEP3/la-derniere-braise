@@ -12,7 +12,8 @@ missions. La mort est définitive, et chaque arme comme chaque héros a un livre
 - **Taverne** : recruter, personnaliser, équiper ; repas, chope et festin ; crypte et bestiaire.
 - **Missions** : une expédition par nuit, danger annoncé, une seule intervention (retraite ou potion).
 
-Lot 1 (chapitre 1) : 3 objets, 4 outils, niveaux 1 à 3, 5 missions dont 2 boss. La suite est dans la proposition
+Lots 1 et 2 (chapitres 1 et 2) : 4 objets, 2 métaux, apprentis, commandes, niveaux 1 à 5, mentors, 9 missions dont 4 boss.
+La suite est dans la proposition
 `propositions/2026-12-22-forge-et-guilde.md` du dépôt Studio.
 
 ## Technique
@@ -36,7 +37,7 @@ npm run bilan    # tableau détaillé de l'équilibre
 ```
 
 `tests/ui/parcours.mjs` joue dans Chromium en taille téléphone (Playwright, jeu servi sur `ADRESSE`).
-`tests/ui/icones.mjs` refabrique les icônes.
+`tests/ui/icones.mjs` refabrique les icônes ; `tests/ui/galerie.html` montre tous les dessins sur une page.
 
 ## Sur le serveur
 
