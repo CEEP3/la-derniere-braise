@@ -1,0 +1,19 @@
+# Petit serveur web du jeu sur le serveur CEEP3 (dans son conteneur Docker).
+# Le Caddy du serveur lui transmet les visites de /la-derniere-braise/… sans ce préfixe.
+{
+	admin off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	# Pages, scripts, manifeste et service worker : le navigateur vérifie toujours s'il y a du neuf
+	@frais path / *.html *.js *.css /sw.js /manifest.webmanifest
+	header @frais Cache-Control "no-cache"
+
+	@manifeste path *.webmanifest
+	header @manifeste Content-Type "application/manifest+json"
+
+	file_server
+}

@@ -1,0 +1,10 @@
+# Décisions
+
+- **2D, téléphone en hauteur** : choisi par le patron humain, plus lisible et plus rapide à enrichir.
+- **Mort définitive** (demande du patron humain), mais annoncée : le jeu simule la mission 60 fois et affiche le vrai
+  risque. La lisière ne tue jamais, pour pouvoir toujours former une recrue.
+- **Pas de retour en arrière** : l'expédition est enregistrée à chaque action et reprend après une fermeture.
+- **Niveau exigé pour les boss** (demande du patron humain) : perdre son vétéran oblige à en former un autre.
+- **Jamais bloqué** : sans or, le voisin offre du fer ; sans guilde ni or, une recrue vient gratuitement.
+- **Une seule intervention par expédition** : le forgeron prépare, il ne commande pas le combat.
+- **Lot 1 limité au niveau 3 et à des équipes de deux** : niveaux 4 et 5, mentor et élève au lot 2.

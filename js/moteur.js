@@ -1,0 +1,485 @@
+// La Dernière Braise : le moteur, sans affichage. L'état est un simple objet JSON ; le hasard est à graine.
+import { OBJETS, QUALITES, OUTILS, PIECES_PAR_JOUR, PLACES, DENREES, PRIX, CLIENTS, RUMEURS, PALIERS, METIERS, TRAITS, PASSIFS,
+  NIVEAUX, PV_NIVEAU, ATK_NIVEAU, TAILLE_GUILDE, TAILLE_EQUIPE, PRIX_RECRUE, CELLIER, NOMS, APPARENCE, MONSTRES, MISSIONS, CONSIGNES } from './donnees.js';
+
+// --- Hasard ---
+export function alea(e) {
+  e.graine = (e.graine + 0x6D2B79F5) | 0;
+  let t = e.graine;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const entre = (e, [a, b]) => a + Math.floor(alea(e) * (b - a + 1));
+const choix = (e, l) => l[Math.floor(alea(e) * l.length)];
+function pondere(e, poids) {
+  let r = alea(e) * Object.values(poids).reduce((a, b) => a + b, 0);
+  for (const [k, p] of Object.entries(poids)) { r -= p; if (r < 0) return k; }
+  return Object.keys(poids)[0];
+}
+const plus = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+
+// --- Partie ---
+export function nouvellePartie(graine = 1) {
+  const e = { version: 1, graine: graine | 0, prochain: 1, jour: 1, or: 30, rep: 0, fer: 10, vivres: 2, boissons: 0, potions: 1,
+    forgees: 0, ouverte: false, clients: [], pieces: [], heros: [], morts: [], perdus: [], candidats: [], vaincus: {}, bestiaire: {},
+    outils: { fourneau: 0, enclume: 0, bac: 0, reserve: 0 }, rumeur: 0, rumeurDemain: 1, expedition: null, bilan: null, aide: null,
+    stats: { ventes: 0, or: 0, forgees: 0, missions: 0 } };
+  e.candidats = [creerHeros(e, 1), creerHeros(e, 1)];
+  return e;
+}
+export function verifierPartie(e) {
+  return !!e && e.version === 1 && Number.isInteger(e.jour) && Array.isArray(e.pieces) && Array.isArray(e.heros)
+    && Array.isArray(e.morts) && Array.isArray(e.candidats) && !!e.outils && Number.isFinite(e.or);
+}
+
+export const palier = (e) => PALIERS.filter((p) => e.rep >= p.rep).at(-1);
+export const palierSuivant = (e) => PALIERS.find((p) => e.rep < p.rep);
+export const placesMax = (e) => PLACES + 5 * e.outils.reserve;
+export const enReserve = (e) => e.pieces.filter((p) => !p.porteur && !p.perdue);
+export function placesPrises(e) {
+  return enReserve(e).length + Object.entries(DENREES).reduce((s, [k, d]) => s + Math.ceil(e[k] / d.place), 0);
+}
+export const piecesParJour = (e) => PIECES_PAR_JOUR + e.outils.fourneau;
+
+export function acheter(e, k) {
+  const d = DENREES[k];
+  if (e.or < d.prix) return 'Pas assez d’or.';
+  const avant = Math.ceil(e[k] / d.place), apres = Math.ceil((e[k] + d.lot) / d.place);
+  if (placesPrises(e) - avant + apres > placesMax(e)) return 'La réserve est pleine.';
+  e.or -= d.prix; e[k] += d.lot;
+  return null;
+}
+export const prixOutil = (e, k) => OUTILS[k].prix[e.outils[k]] ?? null;
+export function ameliorer(e, k) {
+  const p = prixOutil(e, k);
+  if (p === null) return 'Déjà au maximum.';
+  if (e.or < p) return 'Pas assez d’or.';
+  e.or -= p; e.outils[k]++;
+  return null;
+}
+
+// --- Forge ---
+export function peutForger(e, type) {
+  if (e.forgees >= piecesParJour(e)) return 'Le feu a assez travaillé pour aujourd’hui.';
+  if (e.fer < OBJETS[type].fer) return 'Pas assez de fer.';
+  const f = DENREES.fer.place;
+  if (placesPrises(e) - Math.ceil(e.fer / f) + Math.ceil((e.fer - OBJETS[type].fer) / f) + 1 > placesMax(e)) return 'La réserve est pleine.';
+  return null;
+}
+export const qualiteDe = (score) => QUALITES.reduce((q, x, i) => (score >= x.seuil ? i : q), 0);
+export function forger(e, { type, style, score, nom, pommeau }) {
+  if (peutForger(e, type)) return null;
+  e.fer -= OBJETS[type].fer; e.forgees++; e.stats.forgees++;
+  const p = { id: e.prochain++, type, style, qualite: qualiteDe(score), nom: nom || '', pommeau: pommeau || 0, etat: 100, porteur: null, perdue: false, garde: false,
+    livre: { jour: e.jour, porteurs: [], tues: {}, lignes: [] } };
+  e.pieces.push(p);
+  return p;
+}
+export const nomQualite = (p) => (p.type === 'bouclier' ? QUALITES[p.qualite].nomM : QUALITES[p.qualite].nom);
+export const nomPiece = (p) => p.nom || `${OBJETS[p.type].nom} ${['grossière', 'correcte', 'fine', 'remarquable', 'de maître'][p.qualite].replace('grossière', p.type === 'bouclier' ? 'grossier' : 'grossière').replace('correcte', p.type === 'bouclier' ? 'correct' : 'correcte').replace(/^fine$/, p.type === 'bouclier' ? 'fin' : 'fine')}`;
+export const coutReparation = (p) => (p.etat >= 100 ? 0 : p.etat < 50 ? 2 : 1);
+export function reparer(e, id) {
+  const p = e.pieces.find((x) => x.id === id), c = coutReparation(p);
+  if (!c) return 'Cette pièce est en parfait état.';
+  if (e.fer < c) return 'Pas assez de fer.';
+  e.fer -= c; p.etat = 100;
+  return null;
+}
+export function refondre(e, id) {
+  const i = e.pieces.findIndex((x) => x.id === id && !x.porteur && !x.perdue);
+  if (i < 0) return 'Cette pièce est prise.';
+  e.fer += Math.floor(OBJETS[e.pieces[i].type].fer / 2);
+  e.pieces.splice(i, 1);
+  return null;
+}
+export const attaque = (p) => OBJETS[p.type].atk * QUALITES[p.qualite].force * (p.style === 'lourd' ? 1.18 : 1);
+export const defense = (p) => OBJETS[p.type].def * QUALITES[p.qualite].force * (p.style === 'lourd' ? 1.25 : 1);
+
+// --- Boutique ---
+export function valeur(e, p) {
+  const gloire = Object.values(p.livre.tues).reduce((a, b) => a + b, 0);
+  return Math.round(OBJETS[p.type].prix * QUALITES[p.qualite].prix * (0.4 + 0.6 * p.etat / 100)
+    * (RUMEURS[e.rumeur].objet === p.type ? 1.3 : 1) * (1 + Math.min(0.6, gloire * 0.02)));
+}
+export function ouvrir(e) {
+  if (e.ouverte) return;
+  e.ouverte = true;
+  const types = Object.keys(CLIENTS).filter((k) => e.rep >= CLIENTS[k].rep);
+  for (let i = 0; i < palier(e).clients; i++) {
+    const type = choix(e, types), c = CLIENTS[type], veut = { ...c.veut }, r = RUMEURS[e.rumeur].objet;
+    if (r) veut[r] *= 3;
+    const objet = pondere(e, veut);
+    e.clients.push({ type, objet, budget: entre(e, c.budget), patience: 2, contre: null, allure: Math.floor(alea(e) * 1000),
+      dit: choix(e, c.dit).replace('{o}', OBJETS[objet].le) });
+  }
+}
+export const aVendre = (e) => enReserve(e).filter((p) => !p.garde);
+function conclure(e, p, prix, rep) {
+  e.or += prix; e.rep += rep + (p.qualite >= 2 ? 1 : 0); e.stats.ventes++; e.stats.or += prix;
+  e.pieces.splice(e.pieces.indexOf(p), 1); e.clients.shift();
+  return { res: 'oui', prix };
+}
+export function proposer(e, id, niveau) {
+  const c = e.clients[0], p = aVendre(e).find((x) => x.id === id);
+  if (!c || !p) return null;
+  const t = CLIENTS[c.type];
+  let raison = null;
+  if (p.type !== c.objet) raison = `Ce n’est pas ce que je cherche, il me faut ${OBJETS[c.objet].le}.`;
+  else if (p.qualite < t.qmin) raison = 'La finition n’est pas à la hauteur.';
+  if (!raison) {
+    const prix = Math.max(1, Math.round(valeur(e, p) * PRIX[niveau].mult)), max = Math.round(Math.min(c.budget, valeur(e, p) * t.tol));
+    if (prix <= max) return conclure(e, p, prix, PRIX[niveau].rep);
+    if (prix <= max * 1.45) { c.contre = { id, prix: max }; return { res: 'marchande', prix: max }; }
+    raison = c.budget < valeur(e, p) ? 'C’est trop beau pour ma bourse.' : 'À ce prix-là ? Vous plaisantez !';
+  }
+  c.contre = null; c.patience--;
+  if (c.patience <= 0) { e.clients.shift(); return { res: 'parti', raison }; }
+  return { res: 'non', raison };
+}
+export function accepterContre(e) {
+  const c = e.clients[0], p = c?.contre && aVendre(e).find((x) => x.id === c.contre.id);
+  return p ? conclure(e, p, c.contre.prix, 1) : null;
+}
+export function renvoyer(e) { e.clients.shift(); }
+
+// --- Taverne ---
+export function creerHeros(e, niv) {
+  const f = alea(e) < 0.5, pris = new Set([...e.heros || [], ...e.candidats || [], ...e.morts || []].map((h) => h.nom));
+  const libres = NOMS[f ? 'f' : 'm'].filter((n) => !pris.has(n));
+  const metier = choix(e, Object.keys(METIERS)), trait = choix(e, Object.keys(TRAITS));
+  const app = {};
+  for (const [k, l] of Object.entries(APPARENCE)) app[k] = Math.floor(alea(e) * l.length);
+  if (f) app.barbe = 0;
+  const h = { id: e.prochain++, nom: libres.length ? choix(e, libres) : choix(e, NOMS[f ? 'f' : 'm']) + ' le Jeune', f, metier, trait, niv, xp: NIVEAUX[niv - 1].xp, pv: 0, app,
+    arme: null, bouclier: null, courage: false, bravoure: false, passif: null, choixPassif: null,
+    livre: { jour: e.jour, missions: 0, reussites: 0, tues: {}, blessures: 0, armes: [], compagnons: [], lignes: [] } };
+  if (h.nom.endsWith('le Jeune') && f) h.nom = h.nom.replace('le Jeune', 'la Jeune');
+  h.pv = pvMax(h);
+  return h;
+}
+export const pvMax = (h) => METIERS[h.metier].pv + (h.niv - 1) * PV_NIVEAU + (h.trait === 'costaud' ? 6 : 0);
+export const nomNiveau = (h) => { const n = NIVEAUX[h.niv - 1]; return (h.f && n.nomF) || n.nom; };
+export function prixRecrue(e, h) {
+  const p = PRIX_RECRUE[h.niv - 1];
+  return !e.heros.length && e.or < p ? 0 : p;
+}
+export function recruter(e, id) {
+  const i = e.candidats.findIndex((h) => h.id === id), h = e.candidats[i];
+  if (!h) return 'Trop tard.';
+  if (e.heros.length >= TAILLE_GUILDE) return 'Toutes les chambres sont prises.';
+  const p = prixRecrue(e, h);
+  if (e.or < p) return 'Pas assez d’or.';
+  e.or -= p; e.candidats.splice(i, 1); h.livre.jour = e.jour;
+  h.livre.lignes.push([e.jour, `Rejoint la guilde${p ? ` pour ${p} pièces d’or` : ' contre la promesse d’une bonne arme'}.`]);
+  e.heros.push(h);
+  return null;
+}
+export const pieceDe = (e, id) => e.pieces.find((p) => p.id === id) || null;
+export function equiper(e, herosId, emplacement, pieceId) {
+  const h = e.heros.find((x) => x.id === herosId);
+  const p = pieceId ? pieceDe(e, pieceId) : null;
+  if (p && (p.perdue || OBJETS[p.type].emplacement !== emplacement || (p.porteur && p.porteur !== h.id))) return 'Cette pièce est prise.';
+  const vieille = h[emplacement] && pieceDe(e, h[emplacement]);
+  if (vieille && !p && placesPrises(e) + 1 > placesMax(e)) return 'La réserve est pleine.';
+  if (vieille) vieille.porteur = null;
+  h[emplacement] = p ? p.id : null;
+  if (p) p.porteur = h.id;
+  return null;
+}
+export function servir(e, k, herosId) {
+  const c = CELLIER[k], h = e.heros.find((x) => x.id === herosId);
+  const mult = k === 'repas' && h?.trait === 'gourmand' ? 2 : 1;
+  if (e.vivres < c.vivres * mult || e.boissons < c.boissons) return 'Le cellier est trop vide.';
+  if (k === 'festin') {
+    if (!e.heros.length) return 'Un festin sans invités serait bien triste.';
+    if (e.heros.every((x) => x.bravoure && x.pv >= pvMax(x))) return 'Toute la guilde est déjà en pleine forme.';
+    for (const x of e.heros) { x.pv = Math.min(pvMax(x), x.pv + Math.ceil(pvMax(x) / 2)); x.bravoure = true; }
+  } else if (k === 'repas') {
+    if (h.pv >= pvMax(h)) return `${h.nom} n’a pas faim.`;
+    h.pv = Math.min(pvMax(h), h.pv + Math.ceil(pvMax(h) / 2));
+  } else {
+    if (h.courage || h.bravoure) return `${h.nom} a déjà du courage à revendre.`;
+    h.courage = true;
+  }
+  e.vivres -= c.vivres * mult; e.boissons -= c.boissons;
+  return null;
+}
+export function choisirPassif(e, herosId, k) {
+  const h = e.heros.find((x) => x.id === herosId);
+  if (!h?.choixPassif?.includes(k)) return;
+  h.passif = k; h.choixPassif = null;
+  h.livre.lignes.push([e.jour, `Apprend un talent : ${PASSIFS[k].nom}.`]);
+}
+
+// --- Missions ---
+export const blesse = (h) => h.pv < pvMax(h) * 0.35;
+export function mission(e, id) {
+  if (!id.startsWith('retrouver:')) return { id, ...MISSIONS[id] };
+  const q = e.perdus.find((x) => x.id === Number(id.slice(10)));
+  if (!q) return null;
+  const m = MISSIONS[q.mission], noms = q.pieces.map((i) => nomPiece(pieceDe(e, i)));
+  return { ...m, id, nom: `Retrouver ${noms.join(' et ')}`, salles: m.salles.slice(0, 2).map((s) => [...s]), or: [8, 15], rep: 3, unique: null, niveau: 0, apres: null, xp: 1,
+    texte: `${noms.length > 1 ? 'Elles sont restées' : 'Resté'} ${m.lieu} avec ${q.noms}. Quelqu’un doit y retourner.`.replace(/^Resté /, `${pieceDe(e, q.pieces[0]).type === 'bouclier' ? 'Il est resté' : 'Elle est restée'} `) };
+}
+export function missions(e) {
+  const l = Object.keys(MISSIONS).filter((k) => { const m = MISSIONS[k]; return !(m.unique && e.vaincus[m.unique]) && (!m.apres || e.vaincus[m.apres]); });
+  return [...e.perdus.map((q) => `retrouver:${q.id}`), ...l].map((id) => mission(e, id));
+}
+export function empechement(e, m, ids) {
+  const eq = ids.map((i) => e.heros.find((h) => h.id === i));
+  if (!eq.length) return 'Choisis qui part.';
+  if (eq.length > TAILLE_EQUIPE) return 'Équipe trop grande.';
+  if (eq.some(blesse)) return 'Un membre de l’équipe est trop mal en point.';
+  if (m.niveau && !eq.some((h) => h.niv >= m.niveau)) return `Il faut un héros de niveau ${m.niveau} pour mener cette mission.`;
+  return null;
+}
+
+// --- Combat ---
+export function creerCombat(e, m, ids, consigne, graine) {
+  return { graine, mission: m, consigne, salle: -1, fin: null, aide: false, tour: 0, monstres: [], tues: [], degats: 0,
+    heros: ids.map((id) => {
+      const h = e.heros.find((x) => x.id === id), arme = pieceDe(e, h.arme), bou = pieceDe(e, h.bouclier), met = METIERS[h.metier];
+      return { id, nom: h.nom, f: h.f, metier: h.metier, trait: h.trait, passif: h.passif, niv: h.niv, pv: h.pv, max: pvMax(h),
+        base: met.atk + (h.niv - 1) * ATK_NIVEAU, atk: arme ? attaque(arme) : 0, def: bou ? defense(bou) : 0,
+        vit: met.vit + (arme ? OBJETS[arme.type].vit + (arme.style === 'leger' ? 2 : 0) : 0) + (bou?.style === 'leger' ? 1 : 0),
+        arme: usage(arme, h), bouclier: usage(bou, h), brave: h.courage || h.bravoure || h.trait === 'courageux', bravoure: h.bravoure,
+        jauge: 0, terre: 0, mort: false, tombe: false, peur: 0, tenace: h.passif === 'tenace', tues: {}, par: null, chutes: 0, eutPeur: false };
+    }) };
+}
+function usage(p, h) {
+  if (!p) return null;
+  return { id: p.id, nom: nomPiece(p), etat: p.etat, usure: QUALITES[p.qualite].usure * (p.style === 'solide' ? 0.6 : 1) * (h.passif === 'soigneux' ? 0.5 : 1), casse: p.etat <= 0 };
+}
+const debout = (c) => c.heros.filter((h) => !h.tombe && !h.mort);
+export const retraitePossible = (c) => !c.fin && !c.aide && c.salle >= 0 && debout(c).length > 0;
+
+export function sonnerRetraite(c) {
+  if (!retraitePossible(c)) return [];
+  c.aide = true; c.fin = 'retraite';
+  return [{ t: 'retraite' }];
+}
+export function lancerPotion(c) {
+  if (c.fin || c.aide) return [];
+  const h = c.heros.filter((x) => !x.mort).sort((a, b) => a.pv / a.max - b.pv / b.max)[0];
+  if (!h) return [];
+  c.aide = true; h.tombe = false; h.pv = Math.min(h.max, h.pv + Math.ceil(h.max * 0.6));
+  return [{ t: 'potion', h: h.id, pv: h.pv }];
+}
+
+// Avance d'une action et renvoie ce qui s'est passé.
+export function avancer(c) {
+  if (c.fin) return [];
+  const ev = [], cons = CONSIGNES[c.consigne];
+  if (!c.monstres.some((m) => m.pv > 0)) {
+    for (const h of c.heros) if (h.tombe && !h.mort) { h.tombe = false; h.pv = Math.ceil(h.max * 0.2); ev.push({ t: 'releve', h: h.id, pv: h.pv }); }
+    if (c.salle >= c.mission.salles.length - 1) { c.fin = 'victoire'; ev.push({ t: 'victoire' }); return ev; }
+    c.salle++;
+    c.monstres = c.mission.salles[c.salle].map((k) => { const m = MONSTRES[k]; return { k, pv: m.pv, max: m.pv, atk: m.atk, vit: m.vit, def: m.def, jauge: alea(c) * 40 }; });
+    ev.push({ t: 'salle', n: c.salle });
+    for (const h of c.heros) {
+      h.jauge = alea(c) * 60;
+      const effraye = c.monstres.some((m) => MONSTRES[m.k].peur) || (h.trait === 'noir' && c.mission.sombre);
+      if (!h.mort && effraye && !h.brave) { h.peur = 4; h.eutPeur = true; ev.push({ t: 'peur', h: h.id }); }
+    }
+    return ev;
+  }
+  if (++c.tour > 600) { c.fin = 'retraite'; return [{ t: 'retraite' }]; }
+  const vivants = debout(c);
+  const acteurs = [...c.heros.filter((h) => !h.mort), ...(vivants.length ? c.monstres.filter((m) => m.pv > 0) : [])];
+  while (!acteurs.some((a) => a.jauge >= 100)) for (const a of acteurs) a.jauge += a.vit;
+  const a = acteurs.reduce((x, y) => (y.jauge > x.jauge ? y : x));
+  a.jauge -= 100;
+
+  if (a.k) { // un monstre frappe
+    const m = MONSTRES[a.k];
+    let cible = vivants[Math.floor(alea(c) * vivants.length)];
+    const garde = vivants.find((h) => h.passif === 'rempart');
+    if (garde && cible.pv < cible.max / 2 && garde.pv > garde.max * 0.3) cible = garde;
+    const rage = a.k === 'grumbar' && a.pv < a.max / 2;
+    if (rage && !a.rage) { a.rage = true; ev.push({ t: 'rage', m: c.monstres.indexOf(a) }); }
+    const d = Math.max(1, Math.round(a.atk * (0.8 + alea(c) * 0.4) * cons.recu * (rage ? 1.25 : 1) - (cible.bouclier?.casse ? 0 : cible.def)));
+    cible.pv = Math.max(0, cible.pv - d); c.degats += d;
+    ev.push({ t: 'coup', de: c.monstres.indexOf(a), sur: cible.id, d, pv: cible.pv });
+    user(cible, 'bouclier', ev);
+    if (cible.pv <= 0) {
+      cible.par = a.k; cible.chutes++;
+      if (cible.tenace) { cible.tenace = false; cible.pv = Math.ceil(cible.max * 0.25); ev.push({ t: 'tenace', h: cible.id, pv: cible.pv }); }
+      else {
+        cible.tombe = true; cible.terre = 4; ev.push({ t: 'tombe', h: cible.id, par: m.le });
+        if (!c.mission.mortel && !debout(c).length) { c.fin = 'echec'; ev.push({ t: 'echec' }); return ev; }
+      }
+    }
+    if (c.consigne === 'prudent' && debout(c).length && c.heros.some((h) => !h.mort && h.pv < h.max * 0.3)) { c.fin = 'retraite'; ev.push({ t: 'retraite' }); }
+    return ev;
+  }
+  if (a.tombe) { // à terre : le temps presse
+    if (!c.mission.mortel) return avancer(c);
+    a.terre--;
+    if (a.terre > 0) { ev.push({ t: 'agonie', h: a.id, reste: a.terre }); return ev; }
+    a.mort = true; ev.push({ t: 'mort', h: a.id });
+    if (c.heros.every((h) => h.mort)) { c.fin = 'aneanti'; ev.push({ t: 'aneanti' }); }
+    return ev;
+  }
+  const allie = c.heros.find((h) => h.tombe && !h.mort);
+  if (allie && (a.metier === 'soigneur' || alea(c) < 0.4)) {
+    allie.tombe = false; allie.pv = Math.ceil(allie.max * (a.metier === 'soigneur' ? 0.4 : 0.25));
+    ev.push({ t: 'releve', h: allie.id, par: a.id, pv: allie.pv });
+    return ev;
+  }
+  if (a.metier === 'soigneur') {
+    const b = vivants.reduce((x, y) => (y.pv / y.max < x.pv / x.max ? y : x));
+    if (b.pv < b.max * 0.55 && alea(c) < 0.55) {
+      const s = 6 + a.niv * 2; b.pv = Math.min(b.max, b.pv + s);
+      ev.push({ t: 'soin', de: a.id, h: b.id, s, pv: b.pv });
+      return ev;
+    }
+  }
+  const cibles = c.monstres.filter((m) => m.pv > 0), m = cibles.reduce((x, y) => (y.pv < x.pv ? y : x));
+  const arme = a.arme && !a.arme.casse ? a.atk : 0;
+  let d = (a.base + arme) * (0.8 + alea(c) * 0.4) * cons.force * (a.bravoure ? 1.2 : 1) * (a.passif === 'chasseur' && MONSTRES[m.k].gobelin ? 1.3 : 1);
+  const crit = alea(c) < 0.09;
+  if (crit) d *= 1.8;
+  if (a.peur > 0) { d *= 0.5; a.peur--; }
+  d = Math.max(1, Math.round(d - m.def));
+  m.pv = Math.max(0, m.pv - d);
+  ev.push({ t: 'frappe', de: a.id, sur: c.monstres.indexOf(m), d, crit, pv: m.pv });
+  user(a, 'arme', ev);
+  if (m.pv <= 0) { plus(a.tues, m.k); c.tues.push(m.k); ev.push({ t: 'tue', de: a.id, m: c.monstres.indexOf(m), k: m.k }); }
+  return ev;
+}
+function user(h, quoi, ev) {
+  const p = h[quoi];
+  if (!p || p.casse) return;
+  p.etat = Math.max(0, p.etat - p.usure * (quoi === 'arme' ? 1 : 1.2));
+  if (p.etat <= 0) { p.casse = true; ev.push({ t: 'brise', h: h.id, quoi, nom: p.nom }); }
+}
+
+// Essaie la mission à blanc pour annoncer honnêtement le danger.
+export function estimer(e, m, ids, consigne, essais = 60) {
+  let ok = 0, mort = 0;
+  for (let i = 0; i < essais; i++) {
+    const c = creerCombat(e, m, ids, consigne, 7919 * (i + 1) + e.jour * 31);
+    while (!c.fin) avancer(c);
+    if (c.fin === 'victoire') ok++;
+    if (c.heros.some((h) => h.mort)) mort++;
+  }
+  return { succes: ok / essais, mort: mort / essais };
+}
+
+export function partir(e, missionId, ids, consigne) {
+  const m = mission(e, missionId);
+  const non = !m || e.expedition ? 'Impossible.' : empechement(e, m, ids);
+  if (non) return non;
+  e.expedition = creerCombat(e, m, ids, consigne, Math.floor(alea(e) * 2 ** 31));
+  return null;
+}
+
+// Fin de l'expédition : butin, expérience, livres, morts. Puis la nuit passe.
+export function terminer(e) {
+  const c = e.expedition;
+  if (!c?.fin) return null;
+  const m = c.mission, gagne = c.fin === 'victoire', survivants = c.heros.filter((x) => !x.mort);
+  const b = { fin: c.fin, mission: m.nom, or: 0, rep: 0, fer: 0, lignes: [], morts: [], niveaux: [], retrouve: [], conseil: null, unique: null };
+  e.stats.missions++;
+  for (const k of c.tues) plus(e.bestiaire, k);
+  if (gagne) {
+    const part = survivants.some((h) => h.passif === 'flair') ? 1.5 : 1, chance = survivants.some((h) => h.trait === 'chanceux') ? 1.25 : 1;
+    b.or = Math.round(entre(e, m.or) * part * chance * CONSIGNES[c.consigne].or);
+    b.fer = entre(e, m.fer); b.rep = m.rep;
+    const place = DENREES.fer.place, libre = (placesMax(e) - placesPrises(e) + Math.ceil(e.fer / place)) * place;
+    b.fer = Math.max(0, Math.min(b.fer, libre - e.fer));
+    if (m.unique) { e.vaincus[m.unique] = { jour: e.jour, par: survivants.map((h) => h.nom) }; b.unique = m.unique; }
+    if (m.id.startsWith('retrouver:')) {
+      const q = e.perdus.find((x) => x.id === Number(m.id.slice(10)));
+      for (const i of q.pieces) { const p = pieceDe(e, i); p.perdue = false; p.livre.lignes.push([e.jour, `Retrouvée ${m.lieu} par ${survivants.map((h) => h.nom).join(' et ')}.`.replace('Retrouvée', p.type === 'bouclier' ? 'Retrouvé' : 'Retrouvée')]); b.retrouve.push(nomPiece(p)); }
+      e.perdus.splice(e.perdus.indexOf(q), 1);
+    }
+  }
+  e.or += b.or; e.rep += b.rep; e.fer += b.fer;
+
+  const laisses = [], nomsMorts = [];
+  for (const u of c.heros) {
+    const h = e.heros.find((x) => x.id === u.id), L = h.livre, noms = c.heros.filter((x) => x !== u).map((x) => x.nom);
+    L.missions++;
+    for (const [k, n] of Object.entries(u.tues)) plus(L.tues, k, n);
+    for (const n of noms) if (!L.compagnons.includes(n)) L.compagnons.push(n);
+    for (const quoi of ['arme', 'bouclier']) {
+      const p = u[quoi] && pieceDe(e, u[quoi].id);
+      if (!p) continue;
+      p.etat = Math.round(u[quoi].etat);
+      if (!L.armes.some((x) => x.id === p.id)) L.armes.push({ id: p.id, nom: nomPiece(p) });
+      if (!p.livre.porteurs.some((x) => x.id === h.id)) p.livre.porteurs.push({ id: h.id, nom: h.nom });
+      if (quoi === 'arme') for (const [k, n] of Object.entries(u.tues)) {
+        plus(p.livre.tues, k, n);
+        if (MONSTRES[k].unique) p.livre.lignes.push([e.jour, `Abat ${MONSTRES[k].le} dans les mains de ${h.nom}.`]);
+      }
+    }
+    for (const k of Object.keys(u.tues)) if (MONSTRES[k].unique) L.lignes.push([e.jour, `Porte le coup fatal à ${MONSTRES[k].le}.`]);
+    h.courage = false; h.bravoure = false;
+    if (u.mort) {
+      h.pv = 0; h.mort = { jour: e.jour, lieu: m.lieu, par: MONSTRES[u.par].le, avec: noms }; h.epitaphe = ''; h.bougie = 0;
+      L.lignes.push([e.jour, `Tombe ${m.lieu}, ${h.f ? 'vaincue' : 'vaincu'} par ${MONSTRES[u.par].le}.`]);
+      b.morts.push(h.nom); nomsMorts.push(h.nom);
+      for (const quoi of ['arme', 'bouclier']) {
+        const p = h[quoi] && pieceDe(e, h[quoi]);
+        if (p) { p.porteur = null; p.livre.lignes.push([e.jour, `${h.nom} tombe en ${p.type === 'bouclier' ? 'le' : 'la'} portant.`]); if (!survivants.length) { p.perdue = true; laisses.push(p.id); } }
+      }
+      e.heros.splice(e.heros.indexOf(h), 1); e.morts.push(h);
+      continue;
+    }
+    h.pv = Math.max(1, Math.round(u.tombe ? h.pv * 0.15 : u.pv));
+    if (u.chutes) { L.blessures++; h.pv = Math.min(h.pv, Math.round(pvMax(h) * 0.5)); }
+    if (gagne) {
+      L.reussites++; h.xp += m.xp;
+      L.lignes.push([e.jour, `Réussit « ${m.nom} »${noms.length ? ` avec ${noms.join(' et ')}` : ''}.`]);
+      while (h.niv < NIVEAUX.length && h.xp >= NIVEAUX[h.niv].xp) {
+        h.niv++; h.pv += PV_NIVEAU; b.niveaux.push([h.nom, h.niv]);
+        L.lignes.push([e.jour, `Atteint le niveau ${h.niv} : ${nomNiveau(h)}.`]);
+        if (h.niv === 3) {
+          const l = Object.keys(PASSIFS), x = choix(e, l);
+          h.choixPassif = [x, choix(e, l.filter((k) => k !== x))];
+        }
+      }
+    } else L.lignes.push([e.jour, `Revient ${h.f ? 'battue' : 'battu'} de « ${m.nom} ».`]);
+  }
+  if (laisses.length) e.perdus.push({ id: e.prochain++, mission: m.id.startsWith('retrouver:') ? Object.keys(MISSIONS).find((k) => MISSIONS[k].lieu === m.lieu) : m.id, pieces: laisses, noms: nomsMorts.join(' et ') });
+
+  // Le conseil : dire au joueur quoi forger ou servir la prochaine fois.
+  const u = c.heros;
+  const casse = u.map((h) => (h.arme?.casse ? h.arme.nom : h.bouclier?.casse ? h.bouclier.nom : null)).find(Boolean);
+  const nu = u.find((h) => !h.arme), sans = u.find((h) => !h.bouclier), peur = u.find((h) => h.eutPeur);
+  if (casse) b.conseil = `« ${casse} » s’est brisé en plein combat. Pense à réparer, ou à forger plus solide.`;
+  else if (nu) b.conseil = `${nu.nom} se battait à mains nues.`;
+  else if (!gagne && peur) b.conseil = `${peur.nom} a été ${peur.f ? 'paralysée' : 'paralysé'} par la peur. Une chope ou un festin l’en protégerait.`;
+  else if (!gagne && sans) b.conseil = `${sans.nom} n’avait aucun bouclier pour encaisser les coups.`;
+  else if (!gagne) b.conseil = 'Un meilleur acier, un compagnon ou un festin feraient la différence.';
+  const partis = u.map((h) => h.id);
+  e.expedition = null; e.bilan = b;
+  passerNuit(e, partis);
+  return b;
+}
+
+export function passerNuit(e, partis = []) {
+  e.jour++; e.forgees = 0; e.ouverte = false; e.clients = [];
+  for (const h of e.heros) h.pv = Math.min(pvMax(h), h.pv + Math.ceil(pvMax(h) * (partis.includes(h.id) ? 0.15 : 0.3) * (h.trait === 'gourmand' ? 1.5 : 1)));
+  e.rumeur = e.rumeurDemain; e.rumeurDemain = Math.floor(alea(e) * RUMEURS.length);
+  const n = () => (e.rep >= 30 && alea(e) < 0.2 ? 2 : 1);
+  e.candidats = [];
+  const premier = creerHeros(e, 1); e.candidats.push(premier); e.candidats.push(creerHeros(e, n()));
+  // Coup de pouce du voisin : on ne reste jamais bloqué.
+  e.aide = null;
+  if (e.fer < 3 && e.or < DENREES.fer.prix && !aVendre(e).length) { e.fer += 6; e.aide = 'Le vieux voisin a laissé 6 lingots de fer devant ta porte. « Rallume-moi ce feu ! »'; }
+}
+
+// Ce que le jeu conseille de faire maintenant.
+export function conseil(e) {
+  if (e.aide && e.forgees === 0) return e.aide;
+  if (!e.ouverte && !aVendre(e).length && e.forgees === 0) return ['forge', 'Ton étal est vide. Commence par forger une pièce.'];
+  if (!e.ouverte) return ['boutique', 'Des clients attendent dehors. Ouvre la boutique quand tu es prêt.'];
+  if (e.clients.length) return ['boutique', 'Un client est au comptoir.'];
+  if (!e.heros.length) return ['taverne', 'La taverne s’anime. Recrute quelqu’un pour partir en mission.'];
+  if (e.heros.some((h) => h.choixPassif)) return ['taverne', 'Un vétéran peut apprendre un talent.'];
+  if (e.heros.some((h) => !h.arme) && e.pieces.some((p) => !p.porteur && !p.perdue && p.type !== 'bouclier')) return ['taverne', 'Quelqu’un de la guilde n’a pas d’arme.'];
+  return ['missions', 'La nuit tombe. Choisis une mission, ou va dormir.'];
+}
