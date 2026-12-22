@@ -19,3 +19,9 @@
   gemme et la rune viennent des quêtes et ont un effet ; les formes et teintes sont libres et ne changent que l'aspect.
 - **Le forgeron copie en fer** : il ne dépense jamais un matériau rare à la place du joueur.
 - **Une gemme se récupère, une rune se remplace** : on peut essayer sans craindre de gâcher une gemme.
+- **Un écran, une seule chose à faire** (demande du patron humain, lassé de défiler) : onglets, étapes et pages. Le
+  parcours d'essai vérifie que chaque onglet tient à l'écran sur trois tailles de téléphone. Seuls les livres défilent.
+- **Le décor n'est jamais le seul chemin** : tout ce qui s'y touche existe aussi en onglet.
+- **Plus dur sans être bouché** (demande du patron humain) : multiplier seulement les monstres bloquait l'histoire sans
+  tuer davantage. Le danger vient surtout des chutes, et tout se règle dans `DIFFICULTE` (`js/donnees.js`).
+- **L'agitation des lieux** empêche de répéter sans fin une mission devenue sans risque.

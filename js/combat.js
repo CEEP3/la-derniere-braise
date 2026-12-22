@@ -35,7 +35,7 @@ export function jouerExpedition(boite, e, sauver) {
       const iH = (id) => x.heros.findIndex((h) => h.id === id), M = x.monstres;
       for (const k of ev) {
         const h = k.h ? nom(k.h) : '', u = k.h && x.heros[iH(k.h)];
-        if (k.t === 'salle') { for (const q of Object.keys(anim)) if (q[0] === 'm') delete anim[q]; const l = x.mission.salles[k.n].map((q) => MONSTRES[q].nom); dire(`Salle ${k.n + 1} sur ${x.mission.salles.length} : ${l.join(', ')}.`); attente = 1.5; voiles.noir = 1; entree = 1; }
+        if (k.t === 'salle') { for (const q of Object.keys(anim)) if (q[0] === 'm') delete anim[q]; const l = x.monstres.map((q) => MONSTRES[q.k].nom + (q.chef ? ' redoutable' : '')); dire(`Salle ${k.n + 1} sur ${x.mission.salles.length} : ${l.join(', ')}.`); if (x.monstres.some((q) => q.chef)) { dire('Un ennemi redoutable mène la troupe !'); jouer('peur'); } attente = 1.5; voiles.noir = 1; entree = 1; }
         else if (k.t === 'peur') { dire(`${h} tremble de peur !`); chiffre('Peur !', placeH(iH(k.h)), '#c9a6ff', 20); jouer('peur'); attente = 1; }
         else if (k.t === 'frappe') { A('h' + k.de).coup = 1; A('m' + k.sur).touche = 1; arcs.push({ p: placeM(k.sur, M.length), t: 0, dir: 1, crit: k.crit, coul: k.rune && RUNES[k.rune].coul }); gerbe(placeM(k.sur, M.length), k.rune ? RUNES[k.rune].coul : k.crit ? '#ffd65a' : '#fff2d0', k.crit ? 20 : k.rune ? 14 : 8); if (k.crit) secousse = 7; chiffre(k.crit ? `${k.d} !` : k.d, placeM(k.sur, M.length), k.crit ? '#ffd65a' : '#fff', k.crit ? 34 : 24); jouer('frappe'); if (k.crit) dire(`Coup magistral de ${nom(k.de)} !`); }
         else if (k.t === 'tue') { A('m' + k.m).mort = 0.01; gerbe(placeM(k.m, M.length), '#b8a8c8', 22, 90); if (MONSTRES[k.k].unique) { secousse = 14; attente = 1.8; } dire(`${nom(k.de)} abat ${MONSTRES[k.k].le}.`); }
@@ -89,10 +89,10 @@ export function jouerExpedition(boite, e, sauver) {
       x.monstres.forEach((m, i) => {
         const a = A('m' + i); if (a.mort >= 1 || (m.pv <= 0 && !a.mort)) return;
         const [px, py] = placeM(i, x.monstres.length); c.globalAlpha = 1 - a.mort;
-        const s = (x.monstres.length > 2 ? 0.86 : 1.08) / Math.max(1, MONSTRES[m.k].taille / 1.55); dessinerMonstre(c, m.k, px - a.coup * 26 + a.touche * 9 + entree * entree * 70, py + a.mort * 12, s, t, { coup: a.coup, rage: m.rage }); c.globalAlpha = 1;
+        if (m.chef && m.pv > 0) lueur(c, px, py - 44, 64, '255,60,30', 0.36 + Math.sin(t * 4) * 0.08); const s = (m.chef ? 1.2 : 1) * (x.monstres.length > 2 ? 0.86 : 1.08) / Math.max(1, MONSTRES[m.k].taille / 1.55); dessinerMonstre(c, m.k, px - a.coup * 26 + a.touche * 9 + entree * entree * 70, py + a.mort * 12, s, t, { coup: a.coup, rage: m.rage }); c.globalAlpha = 1;
         for (const q of ['feu', 'poison']) if (m.pv > 0 && m[q]?.n > 0) lueur(c, px, py - 42, 52, RUNES[q].rvb, 0.34 + Math.sin(t * 7) * 0.1);
         if (m.pv > 0 && m.gel) lueur(c, px, py - 20, 46, RUNES.glace.rvb, 0.3);
-        if (m.pv > 0) vie(px, py + 10, m.pv, m.max, MONSTRES[m.k].unique ? 110 : 42, '#e0705a');
+        if (m.pv > 0) vie(px, py + 10, m.pv, m.max, MONSTRES[m.k].unique ? 110 : m.chef ? 60 : 42, m.chef ? '#ff4a2a' : '#e0705a');
       });
       x.heros.forEach((u, i) => {
         const [px, py] = placeH(i), a = A('h' + u.id), h = corps[i];

@@ -164,15 +164,20 @@ export const PASSIFS = {
 };
 // Réussites cumulées pour chaque niveau. Un talent aux niveaux 3 et 5, mentor à partir du 4.
 export const NIVEAUX = [
-  { nom: 'Recrue', xp: 0 }, { nom: 'Aventurier', nomF: 'Aventurière', xp: 1 }, { nom: 'Vétéran', nomF: 'Vétérane', xp: 4 },
-  { nom: 'Héros', nomF: 'Héroïne', xp: 7 }, { nom: 'Légende', xp: 12 },
+  { nom: 'Recrue', xp: 0 }, { nom: 'Aventurier', nomF: 'Aventurière', xp: 2 }, { nom: 'Vétéran', nomF: 'Vétérane', xp: 6 },
+  { nom: 'Héros', nomF: 'Héroïne', xp: 12 }, { nom: 'Légende', xp: 20 },
 ];
+// La difficulté se règle ici. pv et atk multiplient tous les monstres ; chef = ennemi redoutable ;
+// menace = un lieu où l'on gagne se défend mieux, et se calme d'un cran tous les `repos` jours sans visite.
+export const DIFFICULTE = { pv: 1.1, atk: 1.15, agonie: 2, secours: 0.25, convalescence: 3,
+  chef: { chance: 0.25, pv: 1.5, atk: 1.3, or: 0.3 }, menace: { max: 3, pv: 0.12, atk: 0.1, or: 0.15, repos: 3 } };
+export const MENACES = ['', 'Sur ses gardes', 'Agité', 'Infesté'];
 export const PV_NIVEAU = 7;
 export const ATK_NIVEAU = 2;
 export const TAILLE_GUILDE = [4, 6]; // avant et après Grumbar
 export const TAILLE_EQUIPE = [2, 3];
 export const NIVEAU_MENTOR = 4;
-export const PRIX_RECRUE = [22, 60];
+export const PRIX_RECRUE = [22, 60, 140];
 
 export const CELLIER = {
   repas: { nom: 'Repas chaud', vivres: 2, boissons: 0, effet: 'rend la moitié des points de vie' },
@@ -234,7 +239,7 @@ for (const [k, craint, resiste] of [['loup', 'feu'], ['croc', 'feu', 'glace'], [
   ['trollin', 'feu'], ['gorm', 'feu', 'glace'], ['golem', 'foudre', 'poison'], ['dragonnet', 'glace', 'feu'], ['dragon', 'glace', 'feu'], ['bandit', 'tenebres']]) Object.assign(MONSTRES[k], { craint, resiste });
 
 export const MISSIONS = {
-  lisiere: { nom: 'La lisière', lieu: 'à la lisière', decor: 'foret', salles: [['rat'], ['rat', 'rat'], ['loup']], or: [9, 15], rep: 1, fer: [1, 3], mortel: false, xp: 1,
+  lisiere: { nom: 'La lisière', lieu: 'à la lisière', decor: 'foret', salles: [['rat'], ['rat', 'rat'], ['loup']], or: [9, 15], rep: 1, fer: [1, 3], mortel: false, xp: 1, plafond: 2,
     texte: 'Des bêtes rôdent près des champs. Idéal pour former une recrue.' },
   route: { nom: 'La vieille route', lieu: 'sur la vieille route', decor: 'route', salles: [['loup', 'rat'], ['gobelin'], ['gobelin', 'gobelin', 'rat']], or: [26, 40], rep: 3, fer: [2, 5], mortel: true, xp: 1,
     texte: 'Des gobelins rançonnent les marchands. Bien payé, mais on peut y rester.' },
@@ -242,22 +247,22 @@ export const MISSIONS = {
     texte: 'Le grand loup blanc a encore frappé. Le bourg ne confiera cette chasse qu’à quelqu’un d’expérimenté.' },
   mine: { nom: 'La mine aux gobelins', lieu: 'dans la mine aux gobelins', decor: 'mine', sombre: true, salles: [['gobelin', 'gobelin'], ['brute', 'gobelin'], ['grumbar']], or: [180, 220], rep: 40, fer: [10, 14], mortel: true, xp: 2, unique: 'grumbar', niveau: 3, apres: 'croc',
     texte: 'Au fond, Grumbar trône sur l’enclume de ton grand-père. Seul un vétéran peut mener l’assaut.' },
-  galeries: { nom: 'Les galeries profondes', lieu: 'dans les galeries profondes', decor: 'mine', sombre: true, salles: [['gobelin', 'gobelin'], ['ombre'], ['brute', 'ombre']], or: [60, 85], rep: 6, fer: [6, 10], mortel: true, xp: 1, apres: 'grumbar',
+  galeries: { nom: 'Les galeries profondes', lieu: 'dans les galeries profondes', decor: 'mine', sombre: true, salles: [['gobelin', 'gobelin'], ['ombre'], ['brute', 'ombre']], or: [60, 85], rep: 6, fer: [6, 10], mortel: true, xp: 2, apres: 'grumbar',
     acier: [1, 3], texte: 'Sous le trône de Grumbar, la mine continue. Quelque chose y respire.' },
-  marais: { nom: 'Le marais aux toiles', lieu: 'dans le marais aux toiles', decor: 'marais', salles: [['araignee', 'araignee'], ['bandit', 'araignee'], ['bandit', 'bandit', 'araignee']], or: [85, 120], rep: 8, fer: [2, 5], acier: [2, 4], mortel: true, xp: 1, apres: 'grumbar',
+  marais: { nom: 'Le marais aux toiles', lieu: 'dans le marais aux toiles', decor: 'marais', salles: [['araignee', 'araignee'], ['bandit', 'araignee'], ['bandit', 'bandit', 'araignee']], or: [85, 120], rep: 8, fer: [2, 5], acier: [2, 4], mortel: true, xp: 2, apres: 'grumbar',
     texte: 'Des bandits se cachent parmi les araignées. Ou l’inverse.' },
   soie: { nom: 'Le nid de Dame Soie', lieu: 'dans le nid de Dame Soie', decor: 'marais', sombre: true, salles: [['araignee', 'araignee'], ['bandit', 'araignee'], ['soie']], or: [260, 320], rep: 50, fer: [0, 0], acier: [8, 12], mortel: true, xp: 2, unique: 'soie', niveau: 4, apres: 'grumbar',
     texte: 'Toutes les toiles du marais mènent à elle. Il faut quelqu’un que la peur ne connaît plus.' },
   pont: { nom: 'Le troll du vieux pont', lieu: 'sur le vieux pont', decor: 'pont', salles: [['bandit', 'trollin'], ['trollin', 'trollin'], ['gorm']], or: [420, 500], rep: 80, fer: [0, 0], acier: [12, 16], mortel: true, xp: 3, unique: 'gorm', niveau: 5, apres: 'soie',
     texte: 'Gorm coupe la route du Nord. Seule une légende peut lui faire face… avec une bonne hache.' },
-  col: { nom: 'Le col enneigé', lieu: 'dans le col enneigé', decor: 'col', salles: [['loup', 'loup', 'loup'], ['trollin', 'bandit'], ['trollin', 'trollin']], or: [150, 200], rep: 12, fer: [0, 0], acier: [4, 8], mortel: true, xp: 1, apres: 'gorm',
+  col: { nom: 'Le col enneigé', lieu: 'dans le col enneigé', decor: 'col', salles: [['loup', 'loup', 'loup'], ['trollin', 'bandit'], ['trollin', 'trollin']], or: [150, 200], rep: 12, fer: [0, 0], acier: [4, 8], mortel: true, xp: 2, apres: 'gorm',
     texte: 'Au-delà du pont, la montagne. Les trolls y descendent quand le vent tourne.' },
 };
 
 Object.assign(MISSIONS, {
   grotte: { nom: 'La grotte aux cristaux', lieu: 'dans la grotte aux cristaux', decor: 'grotte', sombre: true, salles: [['rat', 'rat', 'rat'], ['golem'], ['golem', 'gobelin']], or: [30, 45], rep: 5, fer: [1, 3], mortel: true, xp: 1, apres: 'croc',
     texte: 'Des gemmes grosses comme le pouce, gardées par ce qui a poussé avec elles.' },
-  cretes: { nom: 'Les crêtes brûlées', lieu: 'sur les crêtes brûlées', decor: 'volcan', salles: [['dragonnet'], ['bandit', 'bandit'], ['dragonnet', 'dragonnet']], or: [130, 180], rep: 11, fer: [0, 0], acier: [2, 5], mortel: true, xp: 1, apres: 'soie',
+  cretes: { nom: 'Les crêtes brûlées', lieu: 'sur les crêtes brûlées', decor: 'volcan', salles: [['dragonnet'], ['bandit', 'bandit'], ['dragonnet', 'dragonnet']], or: [130, 180], rep: 11, fer: [0, 0], acier: [2, 5], mortel: true, xp: 2, apres: 'soie',
     texte: 'De jeunes dragons y muent. Leurs écailles valent plus cher que l’or.' },
   antre: { nom: 'L’antre de Cendrefeu', lieu: 'dans l’antre de Cendrefeu', decor: 'volcan', salles: [['dragonnet', 'dragonnet'], ['dragon']], or: [600, 700], rep: 120, fer: [0, 0], acier: [8, 12], mortel: true, xp: 3, unique: 'dragon', niveau: 5, apres: 'gorm',
     texte: 'Le dragon dort sur un trésor. Une rune de glace ne serait pas de trop.' },

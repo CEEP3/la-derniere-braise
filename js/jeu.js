@@ -1,6 +1,6 @@
 // L'application : écrans, commandes, sauvegarde. Les règles sont dans moteur.js.
 import * as M from './moteur.js';
-import { RARES, RARES_PAR_PIECE, GEMMES, RUNES, PRIX_RUNE, TRESORS, MONTURES, TEINTES_MONTURE, montureDe, teinteDe, FORMES, GARNITURES, NOMS_PIECES, AFFLUENCES, FORGERON, METAUX, APPRENTIS, EMBLEMES, COULEURS_GUILDE, NIVEAU_MENTOR, OBJETS, QUALITES, STYLES, POMMEAUX, OUTILS, DENREES, PRIX, CLIENTS, RUMEURS, METIERS, TRAITS, PASSIFS, NIVEAUX, CELLIER,
+import { MENACES, DIFFICULTE, RARES, RARES_PAR_PIECE, GEMMES, RUNES, PRIX_RUNE, TRESORS, MONTURES, TEINTES_MONTURE, montureDe, teinteDe, FORMES, GARNITURES, NOMS_PIECES, AFFLUENCES, FORGERON, METAUX, APPRENTIS, EMBLEMES, COULEURS_GUILDE, NIVEAU_MENTOR, OBJETS, QUALITES, STYLES, POMMEAUX, OUTILS, DENREES, PRIX, CLIENTS, RUMEURS, METIERS, TRAITS, PASSIFS, NIVEAUX, CELLIER,
   APPARENCE, NOMS_COIFFURE, MONSTRES, CONSIGNES } from './donnees.js';
 import * as D from './dessin.js';
 import { forgeAuDoigt } from './forge.js';
@@ -12,6 +12,8 @@ const CLE = 'la-derniere-braise';
 const esc = (s) => String(s).replace(/[&<>"']/g, (k) => `&#${k.charCodeAt(0)};`);
 let e = null, lieu = 'forge', enJeu = false, occupe = false;
 let choixForge = { type: 'epee', style: 'solide', metal: 'fer' }, equipe = [], consigne = 'equilibre', missionVue = null, parole = null, marchandise = null, jumelle = null;
+let etape = 'type', filtre = 'tout', lieuVu = null, choixLieu = 0, derniereForge = null, cleFenetre = '';
+const onglets = { forge: 'forger', boutique: 'comptoir', taverne: 'guilde' }, vues = { finition: 'forme', heros: 'equipement', piece: 'details', look: 'nom', menu: 'son', bestiaire: 'uniques' }, pagesVues = {};
 const reglages = lire(`${CLE}:reglages`) || { sons: 0.8, musique: 0.5 };
 
 // --- Sauvegarde ---
@@ -45,67 +47,120 @@ const nomComplet = (h) => `${esc(h.nom)}${h.titre ? `, <i>${esc(h.titre)}</i>` :
 const verrou = (x) => (M.ouvert(e, x) ? '' : `<br><span class="petit">${x.annonce}</span>`);
 // En français, pas de retour à la ligne avant « : ; ! ? ».
 const fr = (s) => s.replace(/ ([:;!?»%])(?=[\s<.,)]|$)/g, '\u00a0$1').replace(/« /g, '«\u00a0');
-function ouvrir(html, fermable = true) { $('#fenetre').innerHTML = fr(html) + (fermable ? '<button class="b s large" data-a="fermer">Fermer</button>' : ''); $('#voile').hidden = false; $('#voile').dataset.fermable = fermable ? 1 : ''; $('#fenetre').scrollTop = 0; }
+// `cle` : fenêtre à onglets, de hauteur fixe pour que les boutons ne bougent pas d'un onglet à l'autre.
+function ouvrir(html, fermable = true, cle = '') {
+  const f = $('#fenetre'), y = cle && cle === cleFenetre && !$('#voile').hidden ? f.scrollTop : 0;
+  f.className = cle ? 'haute' : ''; f.innerHTML = fr(html) + (fermable ? '<button class="b s large pied" data-a="fermer">Fermer</button>' : ''); cleFenetre = cle;
+  $('#voile').hidden = false; $('#voile').dataset.fermable = fermable ? 1 : ''; paginer(f); f.scrollTop = y;
+}
 function fermer() { $('#voile').hidden = true; $('#fenetre').innerHTML = ''; }
 
-// --- Le cadre ---
+// --- Le cadre : un lieu, des onglets, une seule chose à faire par écran ---
+const ONGLETS = {
+  forge: [['forger', 'Forger'], ['pieces', 'Pièces'], ['coffre', 'Coffre'], ['equipe', 'Équipe'], ['outils', 'Outils']],
+  boutique: [['comptoir', 'Comptoir'], ['commandes', 'Commandes'], ['reserve', 'Réserve']],
+  taverne: [['guilde', 'Guilde'], ['recruter', 'Recruter'], ['cellier', 'Cellier'], ['souvenirs', 'Souvenirs']], missions: [],
+};
+const barreOnglets = (action, l, actif, points = [], suite = '') => l.map(([k, n]) => `<button data-a="${action}" data-v="${k}${suite}" aria-pressed="${k === actif}">${n}${points.includes(k) ? '<i class="pt"></i>' : ''}</button>`).join('');
+const ongletsVue = (nom, l, id = '', points = []) => `<div class="onglets">${barreOnglets('vue', l.map(([k, n]) => [`${nom}:${k}`, n]), `${nom}:${vues[nom]}`, points.map((k) => `${nom}:${k}`), `:${id}`)}</div>`;
+const enPages = (cle, l, classe = '') => `<div class="pages" data-cle="${cle}"><div class="page ${classe}">${l.join('')}</div></div>`;
+// Ce qui ne tient pas à l'écran passe sur une autre page, qu'on fait venir en glissant le doigt.
+function paginer(r) {
+  const z = r.querySelector('.pages'); if (!z) return;
+  const p0 = z.firstElementChild, l = [...p0.children], trop = r.scrollHeight - r.clientHeight;
+  if (trop < 2 || l.length < 2) return;
+  const dispo = Math.max(60, p0.offsetHeight - trop - 44), tas = [[]]; let haut = l[0].offsetTop;
+  for (const x of l) { if (x.offsetTop > haut && x.offsetTop + x.offsetHeight - haut > dispo) { tas.push([]); haut = x.offsetTop; } tas.at(-1).push(x); }
+  if (tas.length < 2) return;
+  tas.slice(1).forEach((t) => { const p = p0.cloneNode(false); p.append(...t); z.append(p); });
+  z.insertAdjacentHTML('afterend', '<div class="tourne"><button data-a="page" data-v="-1" aria-label="Page précédente">‹</button><span></span><button data-a="page" data-v="1" aria-label="Page suivante">›</button></div>');
+  z.scrollLeft = Math.min(tas.length - 1, pagesVues[z.dataset.cle] || 0) * z.clientWidth; numeroter(z);
+}
+function numeroter(z) {
+  const n = Math.round(z.scrollLeft / z.clientWidth), t = z.nextElementSibling; if (!t?.classList.contains('tourne')) return;
+  pagesVues[z.dataset.cle] = n; t.children[1].textContent = `${n + 1} / ${z.children.length}`; t.children[0].disabled = !n; t.children[2].disabled = n >= z.children.length - 1;
+}
+const sansArme = (h) => !h.arme && M.enReserve(e).some((p) => OBJETS[p.type].emplacement === 'arme');
+// Les onglets où quelque chose attend, sous la forme « lieu:onglet ».
+function aFaire() {
+  const c = M.conseil(e), l = [typeof c === 'string' ? 'forge:forger' : `${c[0]}:${c[2] || ''}`];
+  if (e.heros.some((h) => h.choixPassif || sansArme(h))) l.push('taverne:guilde');
+  if (e.commandes.some((x) => !x.prise || M.livrables(e, x).length)) l.push('boutique:commandes');
+  if ((!e.forgeron && e.rep >= FORGERON.rep && e.or >= FORGERON.prix) || (e.apprentis.length < M.apprentisMax(e) && e.or >= M.prixApprenti(e)) || e.apprentis.some((a) => !a.type && Object.keys(OBJETS).some((k) => M.maitrise(e, k)))) l.push('forge:equipe');
+  return l;
+}
 function rendre() {
   if (!e) return;
   $('#haut').innerHTML = `<span class="jour">Jour ${e.jour}</span><span class="res" title="Or">${ic('or')}${e.or}</span><span class="res" title="Réputation">${ic('rep')}${e.rep}</span><span class="res" title="Fer">${ic('fer')}${e.fer}</span>${M.ouvert(e, METAUX.acier) ? `<span class="res" title="Acier">${ic('acier')}${e.acier}</span>` : ''}<button class="lien" data-a="reglages" aria-label="Réglages" style="padding:0 4px;text-decoration:none;font-size:20px">☰</button>`;
-  const c = M.conseil(e);
-  $('#conseil').innerHTML = typeof c === 'string' ? esc(c) : esc(c[1]); $('#conseil').dataset.a = 'aller'; $('#conseil').dataset.v = typeof c === 'string' ? 'forge' : c[0];
+  const c = M.conseil(e), faire = aFaire(), points = (k) => faire.filter((x) => x.startsWith(`${k}:`)).map((x) => x.split(':')[1]);
+  $('#conseil').textContent = fr(typeof c === 'string' ? c : c[1]); $('#conseil').dataset.a = 'aller'; $('#conseil').dataset.v = faire[0];
   $('#bas').innerHTML = [['forge', 'Forge'], ['boutique', 'Boutique'], ['taverne', 'Taverne'], ['missions', 'Missions']].map(([k, n]) =>
-    `<button data-a="aller" data-v="${k}" ${k === lieu ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${n}${c[0] === k && k !== lieu ? '<i class="pt"></i>' : ''}</button>`).join('');
-  const p = $('#panneau'), y = p.scrollTop;
-  p.innerHTML = fr({ forge: vueForge, boutique: vueBoutique, taverne: vueTaverne, missions: vueMissions }[lieu]());
-  p.scrollTop = y;
+    `<button data-a="aller" data-v="${k}" ${k === lieu ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>${n}${k !== lieu && points(k).length ? '<i class="pt"></i>' : ''}</button>`).join('');
+  $('#jeu').classList.toggle('carte', lieu === 'missions');
+  $('#onglets').innerHTML = barreOnglets('onglet', ONGLETS[lieu], onglets[lieu], points(lieu));
+  const p = $('#panneau');
+  p.innerHTML = fr({ forger: vueForger, pieces: vuePieces, coffre: vueCoffre, equipe: vueEquipe, outils: vueOutils, comptoir: vueComptoir, commandes: vueCommandes, reserve: vueReserve,
+    guilde: vueGuilde, recruter: vueRecruter, cellier: vueCellier, souvenirs: vueSouvenirs }[onglets[lieu]]?.() ?? vueLieu());
+  p.scrollTop = 0; paginer(p); poserZones();
 }
-const reserve = () => `<div class="c"><div class="l"><div class="g"><b>Réserve</b> <span class="petit">${M.placesPrises(e)} places prises sur ${M.placesMax(e)}</span>${barre(M.placesPrises(e), M.placesMax(e), 'or')}</div></div>
-  <div class="grille deux" style="margin-top:10px">${Object.entries(DENREES).filter(([, d]) => M.ouvert(e, d)).map(([k, d]) => `<button class="choix" data-a="acheter" data-v="${k}" ${e.or < d.prix ? 'disabled' : ''}><b>${d.nom} : ${e[k]}</b>+${d.lot} pour ${d.prix} or</button>`).join('')}</div></div>`;
+
+// --- Le décor se touche : chaque zone mène au même endroit qu'un onglet ---
+// Du décor (360 de large) vers l'écran. Sur un petit écran, on coupe le plafond.
+function cadrage(l, h) {
+  const carte = lieu === 'missions', s = carte ? Math.min(l / 360, h / 215) : l / 360, H = carte ? h / s : Math.max(250, h / s);
+  return { s, H, dx: (l - 360 * s) / 2, dy: carte ? 0 : h - H * s };
+}
+const ZONES = { // [onglet, nom, x, y, largeur, hauteur]
+  forge: (H) => [['outils', 'Le fourneau : outils', 24, H - 160, 122, 134], ['pieces', 'Le râtelier : pièces', 170, H - 190, 84, 84], ['forger', 'L’enclume : forger', 204, H - 92, 72, 78], ['coffre', 'Le coffre', 270, H - 142, 62, 46], ...(e.forgeron ? [['equipe', 'Le forgeron : équipe', 158, H - 98, 44, 84]] : []), ['equipe', 'Les apprentis : équipe', 278, H - 92, 78, 80]],
+  boutique: (H) => [['reserve', 'Les étagères : réserve', 126, H - 190, 222, 112], ['comptoir', 'Le client : comptoir', 34, H - 178, 90, 126], ['commandes', 'Le parchemin : commandes', 168, H - 76, 62, 50]],
+  taverne: (H) => [['cellier', 'Les tonneaux : cellier', 2, H - 124, 76, 96], ['recruter', 'Les chopes : recruter', 82, H - 144, 96, 48], ['souvenirs', 'La cheminée : souvenirs', 214, H - 184, 138, 100]],
+};
+function poserZones() {
+  const v = $('#vue'), q = cadrage(v.clientWidth, v.clientHeight), bouton = (a, val, nom, x, y, l, h, cl = '') => `<button class="zone ${cl}" data-a="${a}" data-v="${val}" aria-label="${nom}" style="left:${q.dx + x * q.s}px;top:${q.dy + y * q.s}px;width:${l * q.s}px;height:${h * q.s}px"></button>`;
+  if (lieu === 'missions') { const t = 46 / q.s; $('#zones').innerHTML = D.lieuxCarte(e, q.H).map(([k, x, y, n]) => bouton('lieu', k, n, x - t / 2, y - t / 2, t, t, e.perdus.some((o) => o.mission === k) ? 'perdu' : '')).join(''); return; }
+  const n = Math.min(6, e.heros.length), ec = Math.min(50, 190 / Math.max(1, n));
+  $('#zones').innerHTML = ZONES[lieu](q.H).map(([k, nom, ...r]) => bouton('onglet', k, nom, ...r, k === onglets[lieu] ? 'ici' : 'point')).join('')
+    + (lieu === 'taverne' ? bouton('guilde', '', 'La bannière', 104, 24, 44, 66) + e.heros.slice(0, 6).map((h, i) => bouton('heros', h.id, esc(h.nom), 92 + i * ec - ec / 2, q.H - 92, ec, 84)).join('') : '');
+}
 
 // --- Forge ---
-function vueForge() {
-  const reste = M.piecesParJour(e) - e.forgees, non = M.peutForger(e, choixForge.type, choixForge.metal);
-  const l = e.pieces.filter((p) => !p.perdue).sort((a, b) => b.id - a.id);
-  return `${e.nouvelles.length ? `<div class="c nouvelles"><b class="dore">Ce matin</b>${e.nouvelles.map((n) => `<div>${esc(n)}</div>`).join('')}</div>` : ''}${etal()}<h2>Que forge-t-on ?</h2><div class="grille deux">${Object.entries(OBJETS).map(([k, o]) => `<button class="choix" data-a="type" data-v="${k}" aria-pressed="${choixForge.type === k}" ${M.ouvert(e, o) ? '' : 'disabled'}>${im(D.imagePiece({ type: k, style: 'solide', qualite: 1, metal: choixForge.metal, pommeau: 0, etat: 100 }), 62)}<b>${o.nom}</b>${M.coutMetal(k, choixForge.metal)} ${M.baseDe(choixForge.metal)}${RARES[choixForge.metal] ? ` + ${RARES_PAR_PIECE} rares` : ''}${verrou(o)}</button>`).join('')}</div>
-  <div class="grille deux" style="margin-top:8px">${Object.entries(METAUX).map(([k, x]) => `<button class="choix" data-a="metal" data-v="${k}" aria-pressed="${choixForge.metal === k}" ${M.ouvert(e, x) ? '' : 'disabled'}><b>${ic(k)} ${x.nom}</b>${verrou(x)}</button>`).join('')}</div>${vueRares()}
-  <div class="grille" style="margin-top:8px">${Object.entries(STYLES).map(([k, s]) => `<button class="choix" data-a="style" data-v="${k}" aria-pressed="${choixForge.style === k}"><b>${(choixForge.type === 'bouclier' && s.nomM) || s.nom}</b></button>`).join('')}</div>
-  <p class="petit centre" style="margin:7px 0 0">${styleDe(choixForge)} : ${STYLES[choixForge.style].effet}.</p>
-  <button class="b large" data-a="forger" ${non ? 'disabled' : ''}>${non || `Forger (encore ${reste} aujourd’hui)`}</button>
-  <h2>Mes pièces</h2>${l.length ? l.map(cartePiece).join('') : '<p class="vide">Le râtelier est vide. Le feu n’attend que toi.</p>'}
-  ${vueCoffre()}${vueForgeron()}${vueApprentis()}<h2>Mes outils</h2>${Object.entries(OUTILS).map(([k, o]) => { const p = M.prixOutil(e, k); return `<div class="c l"><div class="g"><b>${o.nom}</b> <span class="petit">niveau ${e.outils[k] + 1}</span><div class="petit">${o.effet}</div></div>${p === null ? '<span class="et">Au maximum</span>' : `<button class="b p" data-a="outil" data-v="${k}" ${e.or < p ? 'disabled' : ''}>${p} or</button>`}</div>`; }).join('')}
-  <h2>La réserve</h2>${reserve()}`;
+const presage = () => `<b class="dore">Aujourd’hui, on annonce</b> ${AFFLUENCES[e.presage].presage}`;
+const casePiece = (p, action, bas, presse) => `<button class="choix" data-a="${action}" data-v="${p.id}" ${presse === undefined ? '' : `aria-pressed="${presse}"`} aria-label="${esc(M.nomPiece(p))}">${im(D.imagePiece(p), 50)}<b class="coupe nom">${esc(M.nomPiece(p))}</b><span class="coupe">${bas}</span>${p.etat < 100 ? barre(p.etat, 100, 'usure') : ''}</button>`;
+function vueForger() {
+  const { type, metal } = choixForge, reste = M.piecesParJour(e) - e.forgees, non = M.peutForger(e, type, metal), rare = RARES[metal], n = M.aVendre(e).length;
+  const pas = [['type', 'Objet', OBJETS[type].nom], ['metal', 'Matériau', (rare || METAUX[metal]).nom], ['style', 'Style', styleDe(choixForge)]];
+  const rares = Object.entries(RARES).filter(([k]) => e.tresor[k] !== undefined);
+  const choix = {
+    type: () => enPages('type', Object.entries(OBJETS).map(([k, o]) => `<button class="choix" data-a="type" data-v="${k}" aria-pressed="${type === k}" ${M.ouvert(e, o) ? '' : 'disabled'}>${im(D.imagePiece({ type: k, style: 'solide', qualite: 1, metal, pommeau: 0, etat: 100 }), 58)}<b>${o.nom}</b>${M.coutMetal(k, metal)} ${M.baseDe(metal)}${rare ? ` + ${RARES_PAR_PIECE} rares` : ''}${verrou(o)}</button>`), 'grille quatre'),
+    metal: () => `${enPages('metal', [...Object.entries(METAUX).map(([k, x]) => `<button class="choix" data-a="metal" data-v="${k}" aria-pressed="${metal === k}" ${M.ouvert(e, x) ? '' : 'disabled'}><span class="gros">${ic(k)}</span><b>${x.nom}</b>${M.ouvert(e, x) ? `${e[k]} en réserve` : x.annonce}</button>`),
+      ...rares.map(([k, y]) => `<button class="choix" data-a="metal" data-v="${k}" aria-pressed="${metal === k}" ${(e.tresor[k] || 0) < RARES_PAR_PIECE ? 'disabled' : ''}>${im(D.imageTresor(k), 38)}<b>${y.nom}</b>${e.tresor[k]} en coffre</button>`)], 'grille quatre')}<p class="petit centre note">${rare ? `${rare.nom} : ${rare.effet}, force ×${String(rare.force).replace('.', ',')}.` : rares.length ? 'Les matériaux rares donnent des effets uniques.' : 'Tes compagnons peuvent rapporter de quêtes des matériaux bien plus rares.'}</p>`,
+    style: () => `<div class="grille">${Object.entries(STYLES).map(([k, x]) => `<button class="choix" data-a="style" data-v="${k}" aria-pressed="${choixForge.style === k}">${im(D.imagePiece({ type, style: k, qualite: 1, metal, pommeau: 0, etat: 100 }), 50)}<b>${(type === 'bouclier' && x.nomM) || x.nom}</b></button>`).join('')}</div><p class="petit centre note">${STYLES[choixForge.style].effet}.</p>`,
+  }[etape]();
+  return `<div class="l info"><div class="g petit">${e.ouverte ? 'La boutique a ouvert : ce que tu forges ira au stock.' : `${presage()} ${n ? `${n} pièce${n > 1 ? 's' : ''} en vente.` : 'Rien en vente.'}`}</div>${e.nouvelles.length ? `<button class="b s p" data-a="nouvelles">Nouvelles (${e.nouvelles.length})</button>` : ''}</div>
+  <div class="etapes">${pas.map(([k, t, v], i) => `<button data-a="etape" data-v="${k}" aria-pressed="${etape === k}"><span>${i + 1}. ${t}</span><b class="coupe">${v}</b></button>`).join('')}</div>${choix}
+  <button class="b large pied" data-a="forger" ${non ? 'disabled' : ''}>${non || `Forger (encore ${reste} aujourd’hui)`}</button>`;
 }
-function vueRares() {
-  const l = Object.entries(RARES).filter(([k]) => e.tresor[k] !== undefined);
-  if (!l.length) return '<p class="petit centre" style="margin:7px 0 0">Tes compagnons peuvent rapporter de quêtes des matériaux bien plus rares.</p>';
-  const x = RARES[choixForge.metal];
-  return `<div class="grille" style="margin-top:8px">${l.map(([k, y]) => `<button class="choix" data-a="metal" data-v="${k}" aria-pressed="${choixForge.metal === k}" ${(e.tresor[k] || 0) < RARES_PAR_PIECE ? 'disabled' : ''}>${im(D.imageTresor(k), 38)}<b>${y.nom}</b>${e.tresor[k]} en coffre</button>`).join('')}</div>${x ? `<p class="petit centre" style="margin:7px 0 0">${x.nom} : ${x.effet}, force ×${String(x.force).replace('.', ',')}.</p>` : ''}`;
+function nouvelles() { if (e.nouvelles.length) ouvrir(`<h2>Jour ${e.jour}, ce matin</h2>${enPages('nouvelles', e.nouvelles.map((n) => `<div class="c">${esc(n)}</div>`))}`); }
+function vuePieces() {
+  const F = { tout: ['Tout', () => true], arme: ['Armes', (p) => OBJETS[p.type].emplacement === 'arme'], bouclier: ['Boucliers', (p) => p.type === 'bouclier'], armure: ['Armures', (p) => p.type === 'armure'] };
+  const tous = e.pieces.filter((p) => !p.perdue), l = tous.filter(F[filtre][1]).sort((a, b) => b.id - a.id);
+  return `<div class="filtres">${Object.entries(F).map(([k, [n, f]]) => `<button data-a="filtre" data-v="${k}" aria-pressed="${filtre === k}">${n} ${tous.filter(f).length}</button>`).join('')}</div>${l.length ? enPages(`pieces-${filtre}`, l.map((p) => { const h = p.porteur && e.heros.find((x) => x.id === p.porteur); return casePiece(p, 'piece', h ? esc(h.nom) : p.garde ? 'De côté' : `${M.valeur(e, p)} or`); }), 'grille quatre') : `<p class="vide">${tous.length ? 'Rien de ce genre pour l’instant.' : 'Le râtelier est vide. Le feu n’attend que toi.'}</p>`}`;
 }
 function vueCoffre() {
   const l = Object.entries(e.tresor).filter(([, n]) => n > 0);
-  return `<h2>Le coffre aux trésors</h2>${l.length ? `<div class="grille deux">${l.map(([k, n]) => `<div class="c l" style="margin:0">${im(D.imageTresor(k), 38)}<div class="g"><b>${TRESORS[k].nom}</b><div class="petit">×${n}</div></div></div>`).join('')}</div><p class="petit" style="margin:7px 2px 0">Gemmes et essences se posent sur une pièce avec « Personnaliser ».</p>` : '<p class="petit" style="margin:0 2px">Vide pour l’instant. Chaque mission annonce ce qu’elle peut rapporter.</p>'}`;
+  return l.length ? `${enPages('coffre', l.map(([k, n]) => `<div class="choix">${im(D.imageTresor(k), 42)}<b>${TRESORS[k].nom}</b>×${n}</div>`), 'grille')}<p class="petit centre note">Gemmes et essences se posent sur une pièce avec « Personnaliser ».</p>` : '<p class="vide">Le coffre est vide pour l’instant. Chaque mission annonce ce qu’elle peut rapporter.</p>';
 }
 const butin = (m, taille = 30) => (m.tresor ? m.tresor.map(([k, , , ch]) => `<span class="et">${im(D.imageTresor(k), taille)} ${TRESORS[k].nom}${ch < 0.5 ? ' (rare)' : ''}</span>`).join('') : '');
-const presage = () => `<b class="dore">Aujourd’hui, on annonce</b> ${AFFLUENCES[e.presage].presage}`;
-function etal() {
-  if (e.ouverte) return '';
-  const n = M.aVendre(e).length;
-  return `<div class="c">${presage()}<div class="petit">${n ? `${n} pièce${n > 1 ? 's' : ''} en vente à l’étal` : 'Rien à vendre pour l’instant'}, environ ${M.palier(e).clients} clients un jour ordinaire. Ce qui n’est pas vendu reste en stock.</div></div>`;
+function vueEquipe() {
+  const f = e.forgeron, F = FORGERON, max = M.apprentisMax(e), p = M.prixApprenti(e), l = [];
+  if (f) l.push(`<div class="c"><div class="l">${im(D.imageHeros(f), 60, 64)}<div class="g"><div class="nom">${esc(f.nom)}, forgeron</div><div class="petit">${f.actif ? `Refait chaque pièce que tu forges : même métal, un peu moins belle, ${F.solde} or l’une` : 'Au repos'}. ${f.faites} pièce${f.faites > 1 ? 's' : ''} depuis son arrivée</div></div></div><button class="b s p large" data-a="forgeron">${f.actif ? 'Le mettre au repos' : 'Le remettre à l’enclume'}</button></div>`);
+  else l.push(`<div class="c"><b>Un forgeron</b><div class="petit">Il refait chaque pièce que tu forges : deux fois plus de marchandises, mais aussi deux fois plus de métal.</div>${e.rep >= F.rep ? `<button class="b large" data-a="embaucher-forgeron" ${e.or < F.prix ? 'disabled' : ''}>Embaucher un forgeron pour ${F.prix} or</button>` : `<div class="petit dore">Il se présentera à ${F.rep} de réputation.</div>`}</div>`);
+  for (const a of e.apprentis) l.push(`<div class="c"><div class="l">${im(D.imageHeros(a), 48, 51)}<div class="g"><div class="nom">${esc(a.nom)}, apprenti</div><div class="petit">${a.type ? `Forge ${OBJETS[a.type].le} ${METAUX[a.metal].de} chaque nuit` : 'Attend que tu lui confies un modèle'}. ${a.faites} pièce${a.faites > 1 ? 's' : ''}</div></div></div><div class="grille quatre" style="margin-top:8px">${Object.entries(OBJETS).map(([k, o]) => `<button class="choix" data-a="modele" data-v="${a.id}:${k}:${a.metal}" aria-pressed="${a.type === k}" ${M.maitrise(e, k) ? '' : 'disabled'}>${im(D.imagePiece({ type: k, style: 'solide', qualite: 1, metal: a.metal, pommeau: a.id % 6, etat: 100 }), 38)}${o.nom}</button>`).join('')}</div>${M.ouvert(e, METAUX.acier) || a.type ? `<div class="rang">${M.ouvert(e, METAUX.acier) ? `<button class="b s p" data-a="modele" data-v="${a.id}:${a.type || ''}:${a.metal === 'fer' ? 'acier' : 'fer'}">Travaille ${METAUX[a.metal].de}</button>` : ''}${a.type ? `<button class="b s p" data-a="modele" data-v="${a.id}::${a.metal}">Mettre au repos</button>` : ''}</div>` : ''}</div>`);
+  l.push(`<div class="c"><b>${e.apprentis.length >= max && max ? 'Leur apprentissage' : 'Un apprenti'}</b><div class="petit">${e.apprentis.length ? `Un apprenti refait un modèle dès que tu en as réussi ${APPRENTIS.maitrise} belles pièces.` : 'Il forge chaque nuit une pièce correcte, avec ton métal.'}</div>${e.apprentis.length < max ? `<button class="b large" data-a="embaucher" ${e.or < p ? 'disabled' : ''}>Prendre un apprenti pour ${p} or</button>` : APPRENTIS.rep[e.apprentis.length] ? `<div class="petit dore">${e.apprentis.length ? 'Un autre' : 'Il'} se présentera à ${APPRENTIS.rep[e.apprentis.length]} de réputation.</div>` : ''}</div>`);
+  return enPages('equipe', l);
 }
-function vueForgeron() {
-  const f = e.forgeron, F = FORGERON;
-  if (f) return `<h2>Mon forgeron</h2><div class="c"><div class="l">${im(D.imageHeros(f), 60, 64)}<div class="g"><div class="nom">${esc(f.nom)}</div><div class="petit">${f.actif ? `Refait chaque pièce que tu forges : même métal, un peu moins belle, ${F.solde} or l’une` : 'Au repos'}<br>${f.faites} pièce${f.faites > 1 ? 's' : ''} depuis son arrivée</div></div></div><button class="b s p large" data-a="forgeron">${f.actif ? 'Le mettre au repos' : 'Le remettre à l’enclume'}</button></div>`;
-  return `<h2>Mon forgeron</h2>${e.rep >= F.rep ? `<button class="b large" style="margin-top:0" data-a="embaucher-forgeron" ${e.or < F.prix ? 'disabled' : ''}>Embaucher un forgeron pour ${F.prix} or</button><p class="petit" style="margin:6px 2px 0">Il refait chaque pièce que tu forges : deux fois plus de marchandises, mais aussi deux fois plus de métal.</p>` : `<p class="petit" style="margin:0 2px">Un forgeron se présentera à ${F.rep} de réputation. Il forgera avec toi : deux fois plus de pièces chaque matin.</p>`}`;
-}
-function vueApprentis() {
-  const max = M.apprentisMax(e), p = M.prixApprenti(e);
-  return `<h2>Mes apprentis</h2>${e.apprentis.map((a) => `<div class="c"><div class="l">${im(D.imageHeros(a), 60, 64)}<div class="g"><div class="nom">${esc(a.nom)}</div><div class="petit">${a.type ? `Forge ${OBJETS[a.type].le} ${METAUX[a.metal].de} chaque nuit` : 'Attend que tu lui confies un modèle'}<br>${a.faites} pièce${a.faites > 1 ? 's' : ''} depuis son arrivée</div></div></div><div class="grille quatre" style="margin-top:8px">${Object.entries(OBJETS).map(([k, o]) => `<button class="choix" data-a="modele" data-v="${a.id}:${k}:${a.metal}" aria-pressed="${a.type === k}" ${M.maitrise(e, k) ? '' : 'disabled'}>${im(D.imagePiece({ type: k, style: 'solide', qualite: 1, metal: a.metal, pommeau: a.id % 6, etat: 100 }), 40)}${o.nom}</button>`).join('')}</div><div class="rang">${M.ouvert(e, METAUX.acier) ? `<button class="b s p" data-a="modele" data-v="${a.id}:${a.type || ''}:${a.metal === 'fer' ? 'acier' : 'fer'}">Travaille ${METAUX[a.metal].de}</button>` : ''}${a.type ? `<button class="b s p" data-a="modele" data-v="${a.id}::${a.metal}">Mettre au repos</button>` : ''}</div></div>`).join('')}
-  ${e.apprentis.length < max ? `<button class="b large" style="margin-top:0" data-a="embaucher" ${e.or < p ? 'disabled' : ''}>Prendre un apprenti pour ${p} or</button>` : ''}<p class="petit" style="margin:6px 2px 0">${e.apprentis.length ? `Un apprenti refait un modèle dès que tu en as réussi ${APPRENTIS.maitrise} belles pièces.` : max ? 'Un apprenti forge chaque nuit une pièce correcte, avec ton métal.' : `Un apprenti se présentera à ${APPRENTIS.rep[0]} de réputation.`}</p>`;
-}
-function cartePiece(p) {
-  const h = p.porteur && e.heros.find((x) => x.id === p.porteur);
-  return `<button class="c l" style="width:100%;text-align:left" data-a="piece" data-v="${p.id}">${im(D.imagePiece(p), 50)}<div class="g"><div class="nom">${esc(M.nomPiece(p))}</div><div class="petit">${OBJETS[p.type].nom} ${qual(p)}, ${puissance(p).toLowerCase()}${h ? `, porté${masc(p) ? '' : 'e'} par ${esc(h.nom)}` : p.garde ? ', mis de côté' : ''}</div>${barre(p.etat, 100, 'usure')}</div></button>`;
+function vueOutils() {
+  return enPages('outils', Object.entries(OUTILS).map(([k, o]) => { const p = M.prixOutil(e, k); return `<div class="c l"><div class="g"><b>${o.nom}</b> <span class="petit">niveau ${e.outils[k] + 1}</span><div class="petit">${o.effet}</div></div>${p === null ? '<span class="et">Au maximum</span>' : `<button class="b p" data-a="outil" data-v="${k}" ${e.or < p ? 'disabled' : ''}>${p} or</button>`}</div>`; }));
 }
 async function forger() {
   if (occupe || M.peutForger(e, choixForge.type, choixForge.metal)) return;
@@ -113,58 +168,62 @@ async function forger() {
   const pl = $('#plein'); pl.innerHTML = '<div class="cadre"><canvas></canvas></div>'; pl.hidden = false;
   const r = await forgeAuDoigt(pl.querySelector('canvas'), { ...choixForge, outils: e.outils });
   const p = M.forger(e, { ...choixForge, score: r.score, pommeau: Math.floor(Math.random() * 6), ...e.marque[choixForge.type] }), d = M.seconder(e, p); jumelle = d?.piece?.id || null; if (M.peutForger(e, choixForge.type, choixForge.metal)?.startsWith('Il faut')) choixForge.metal = 'fer';
-  sauver(); pl.hidden = true; pl.innerHTML = ''; occupe = false; Son.jouer(p.qualite >= 2 ? 'gagne' : 'soin');
-  finition(p, r.notes, d); rendre();
+  sauver(); derniereForge = { id: p.id, notes: r.notes, double: d }; vues.finition = 'forme'; pl.hidden = true; pl.innerHTML = ''; occupe = false; Son.jouer(p.qualite >= 2 ? 'gagne' : 'soin');
+  rendre(); finition(p);
 }
 const effetRune = (p) => (OBJETS[p.type].emplacement === 'arme' ? RUNES[p.rune].effet : 'chaque coup reçu blesse aussi l’attaquant');
-function finition(p, notes, double) {
-  const pc = (n) => `${Math.round(n * 100)} %`, G = GARNITURES[p.type], actuel = (k, i) => `aria-pressed="${(p[k] || 0) === i}"`;
+function finition(p) {
+  const { notes, double } = derniereForge?.id === p.id ? derniereForge : {}, pc = (n) => `${Math.round(n * 100)} %`, G = GARNITURES[p.type], actuel = (k, i) => `aria-pressed="${(p[k] || 0) === i}"`;
   const orne = (k, i) => `data-a="orner" data-v="${p.id}:${k}:${i}" ${actuel(k, i)}`, couleurs = (k, l, t) => `<div class="pastilles">${l.map((x, i) => `<button style="background:${x}" ${orne(k, i)} aria-label="${t} ${i + 1}"></button>`).join('')}</div>`;
-  ouvrir(`<div class="centre apercu"><canvas id="apercu" data-id="${p.id}" width="396" height="396"></canvas></div><div class="centre"><h2>${OBJETS[p.type].nom} ${qual(p)}</h2><p class="petit">${notes ? `Chauffe ${pc(notes.chauffe)}, marteau ${pc(notes.marteau)}, trempe ${pc(notes.trempe)}<br>` : ''}${puissance(p)}, vaut environ ${M.valeur(e, p)} or</p>${double ? `<p class="petit ${double.piece ? 'vert' : 'rouge'}">${double.piece ? `${esc(e.forgeron.nom)} en a forgé une seconde, ${qual(double.piece)}.` : `${esc(e.forgeron.nom)} n’a pas pu suivre : ${double.raison.toLowerCase()}`}</p>` : ''}</div>
-  <h3>Son nom</h3><input type="text" id="nom-piece" maxlength="24" placeholder="Aube-Rouge, Mordante…" value="${esc(p.nom)}" autocomplete="off"><button class="lien" data-a="idee" data-v="${p.id}">Une idée de nom</button>
-  <h3>Forme</h3><div class="grille quatre">${FORMES[p.type].map((n, i) => `<button class="choix" ${orne('forme', i)}>${im(D.imagePiece({ ...p, forme: i }), 46)}${n}</button>`).join('')}</div>
-  <h3>Couleur</h3>${couleurs('pommeau', POMMEAUX, 'Couleur')}
-  <h3>${G.nom}</h3>${G.choix[0][0] === '#' ? couleurs('garniture', G.choix, G.nom) : `<div class="pastilles mots">${G.choix.map((n, i) => `<button ${orne('garniture', i)}>${n}</button>`).join('')}</div>`}
-  <h3>${MONTURES[p.type].nom}</h3><div class="grille">${MONTURES[p.type].choix.map((n, i) => `<button class="choix" data-a="orner" data-v="${p.id}:monture:${i}" aria-pressed="${montureDe(p) === i}">${im(D.imagePiece({ ...p, monture: i }), 46)}${n}</button>`).join('')}</div>
-  <div class="pastilles" style="margin-top:9px">${TEINTES_MONTURE.map((x, i) => `<button style="background:${x}" data-a="orner" data-v="${p.id}:teinte:${i}" aria-pressed="${teinteDe(p) === i}" aria-label="Teinte ${i + 1}"></button>`).join('')}</div>
-  <p class="petit">Ces choix deviennent ta marque : tes prochaines pièces du même genre la porteront.</p>
-  <h3>Rune d’enchantement</h3><div class="grille">${Object.entries(RUNES).map(([k, x]) => { const n = e.tresor[k] || 0; return `<button class="choix" data-a="enchanter" data-v="${p.id}:${k}" aria-pressed="${p.rune === k}" ${p.rune === k || (n && e.or >= PRIX_RUNE) ? '' : 'disabled'}>${im(D.imageTresor(k), 40)}<b style="color:${x.coul}">${x.nom}</b>${n} essence${n > 1 ? 's' : ''}</button>`; }).join('')}</div>
-  <p class="petit">${p.rune ? `<b style="color:${RUNES[p.rune].coul}">Rune ${RUNES[p.rune].de}</b> : ${effetRune(p)}. En graver une autre efface celle-ci.` : `Graver coûte 1 essence et ${PRIX_RUNE} or. ${p.type === 'epee' || p.type === 'hache' ? 'Feu : brûle. Foudre : frappe un second ennemi. Poison : ronge. Glace : ralentit. Ténèbres : vole de la vie.' : 'Chaque coup reçu blesse aussi l’attaquant.'}`}</p>
-  <h3>Gemme</h3>${Object.keys(GEMMES).some((k) => e.tresor[k] || p.gemme === k) ? `<div class="grille"><button class="choix" data-a="sertir" data-v="${p.id}:" aria-pressed="${!p.gemme}"><b>Sans</b></button>${Object.entries(GEMMES).filter(([k]) => e.tresor[k] || p.gemme === k).map(([k, x]) => `<button class="choix" data-a="sertir" data-v="${p.id}:${k}" aria-pressed="${p.gemme === k}">${im(D.imageTresor(k), 40)}<b>${x.nom}</b>${x.effet}</button>`).join('')}</div><p class="petit">Une gemme retirée retourne au coffre.</p>` : '<p class="petit">La grotte aux cristaux en regorge, dit-on. Elle s’ouvre après Vieux-Croc.</p>'}
-  <button class="b large" data-a="finir" data-v="${p.id}">C’est fini</button>`, false);
+  const page = {
+    forme: () => `<div class="grille quatre">${FORMES[p.type].map((n, i) => `<button class="choix" ${orne('forme', i)}>${im(D.imagePiece({ ...p, forme: i }), 46)}${n}</button>`).join('')}</div><p class="petit note">Tes choix deviennent ta marque : tes prochaines pièces du même genre la porteront.</p>`,
+    monture: () => `${enPages('monture', MONTURES[p.type].choix.map((n, i) => `<button class="choix" data-a="orner" data-v="${p.id}:monture:${i}" aria-pressed="${montureDe(p) === i}">${im(D.imagePiece({ ...p, monture: i }), 46)}${n}</button>`), MONTURES[p.type].choix.length > 4 ? 'grille' : 'grille quatre')}<div class="pastilles serre" style="margin-top:9px">${TEINTES_MONTURE.map((x, i) => `<button style="background:${x}" data-a="orner" data-v="${p.id}:teinte:${i}" aria-pressed="${teinteDe(p) === i}" aria-label="Teinte ${i + 1}"></button>`).join('')}</div>`,
+    couleurs: () => `<h3>Couleur</h3>${couleurs('pommeau', POMMEAUX, 'Couleur')}<h3>${G.nom}</h3>${G.choix[0][0] === '#' ? couleurs('garniture', G.choix, G.nom) : `<div class="pastilles mots">${G.choix.map((n, i) => `<button ${orne('garniture', i)}>${n}</button>`).join('')}</div>`}`,
+    rune: () => `${enPages('rune', Object.entries(RUNES).map(([k, x]) => { const n = e.tresor[k] || 0; return `<button class="choix" data-a="enchanter" data-v="${p.id}:${k}" aria-pressed="${p.rune === k}" ${p.rune === k || (n && e.or >= PRIX_RUNE) ? '' : 'disabled'}>${im(D.imageTresor(k), 40)}<b style="color:${x.coul}">${x.nom}</b>${n} essence${n > 1 ? 's' : ''}</button>`; }), 'grille')}<p class="petit note">${p.rune ? `<b style="color:${RUNES[p.rune].coul}">Rune ${RUNES[p.rune].de}</b> : ${effetRune(p)}. En graver une autre efface celle-ci.` : `Graver coûte 1 essence et ${PRIX_RUNE} or. ${OBJETS[p.type].emplacement === 'arme' ? 'Feu : brûle. Foudre : frappe un second ennemi. Poison : ronge. Glace : ralentit. Ténèbres : vole de la vie.' : 'Chaque coup reçu blesse aussi l’attaquant.'}`}</p>`,
+    gemme: () => (Object.keys(GEMMES).some((k) => e.tresor[k] || p.gemme === k) ? `${enPages('gemme', [`<button class="choix" data-a="sertir" data-v="${p.id}:" aria-pressed="${!p.gemme}"><b>Sans</b></button>`, ...Object.entries(GEMMES).filter(([k]) => e.tresor[k] || p.gemme === k).map(([k, x]) => `<button class="choix" data-a="sertir" data-v="${p.id}:${k}" aria-pressed="${p.gemme === k}">${im(D.imageTresor(k), 40)}<b>${x.nom}</b>${x.effet}</button>`)], 'grille')}<p class="petit note">Une gemme retirée retourne au coffre.</p>` : '<p class="vide">Aucune gemme au coffre. La grotte aux cristaux en regorge, dit-on. Elle s’ouvre après Vieux-Croc.</p>'),
+  }[vues.finition]();
+  ouvrir(`<div class="apercu"><canvas id="apercu" data-id="${p.id}" width="396" height="396"></canvas><div class="g"><h2>${OBJETS[p.type].nom} ${qual(p)}</h2><p class="petit">${puissance(p)}, vaut environ ${M.valeur(e, p)} or${notes ? `<br>Chauffe ${pc(notes.chauffe)}, marteau ${pc(notes.marteau)}, trempe ${pc(notes.trempe)}` : ''}</p>${double ? `<p class="petit ${double.piece ? 'vert' : 'rouge'}">${double.piece ? `${esc(e.forgeron.nom)} en a forgé une seconde, ${qual(double.piece)}.` : `${esc(e.forgeron.nom)} n’a pas pu suivre : ${double.raison.toLowerCase()}`}</p>` : ''}</div></div>
+  <div class="l nommer"><input type="text" id="nom-piece" maxlength="24" placeholder="Son nom : Aube-Rouge…" aria-label="Nom de la pièce" value="${esc(p.nom)}" autocomplete="off"><button class="b s p" data-a="idee" data-v="${p.id}">Une idée</button></div>
+  ${ongletsVue('finition', [['forme', 'Forme'], ['monture', MONTURES[p.type].nom], ['couleurs', 'Couleurs'], ['rune', 'Rune'], ['gemme', 'Gemme']], p.id)}${page}
+  <button class="b large pied" data-a="finir" data-v="${p.id}">C’est fini</button>`, false, `finition:${p.id}:${vues.finition}`);
 }
+const histoire = (l) => `<ul class="livre">${l.map(([j, t]) => `<li><b>Jour ${j}</b><span>${esc(t)}</span></li>`).join('')}</ul>`;
 function fichePiece(p) {
   const h = p.porteur && e.heros.find((x) => x.id === p.porteur), cr = M.coutReparation(p), L = p.livre;
-  ouvrir(`<div class="centre"><canvas id="apercu" data-id="${p.id}" width="396" height="396" style="width:132px;height:132px"></canvas><h2>${esc(M.nomPiece(p))}</h2><p class="petit">${OBJETS[p.type].nom} ${qual(p)}, style ${styleDe(p).toLowerCase()}<br>${puissance(p)}, état ${p.etat} %, vaut environ ${M.valeur(e, p)} or${RARES[p.metal] ? `<br>${RARES[p.metal].nom} : ${RARES[p.metal].effet}` : ''}${p.rune ? `<br><b style="color:${RUNES[p.rune].coul}">Rune ${RUNES[p.rune].de}</b> : ${effetRune(p)}` : ''}${p.gemme ? `<br><b>${GEMMES[p.gemme].nom}</b> : ${GEMMES[p.gemme].effet}` : ''}</p></div>
-  <div class="rang">${p.perdue ? '' : `<button class="b s p" data-a="renommer" data-v="${p.id}">Personnaliser</button><button class="b p" data-a="reparer" data-v="${p.id}" ${!cr || e.fer < cr ? 'disabled' : ''}>${cr ? `Réparer (${cr} fer)` : 'En parfait état'}</button>${h ? '' : `<button class="b s p" data-a="garde" data-v="${p.id}">${p.garde ? 'Remettre en vente' : 'Mettre de côté'}</button><button class="b s p" data-a="refondre" data-v="${p.id}">Refondre</button>`}`}</div>
-  <h3>Le livre ${masc(p) ? 'du bouclier' : p.type === 'armure' ? 'de l’armure' : 'de l’arme'}</h3><ul class="livre"><li><b>Jour ${L.jour}</b><span>${masc(p) ? 'Forgé' : 'Forgée'} ${p.par ? `par ${esc(p.par)}, apprenti de la maison` : 'de ta main'}.</span></li>${L.lignes.map(([j, t]) => `<li><b>Jour ${j}</b><span>${esc(t)}</span></li>`).join('')}</ul>
+  ouvrir(`<div class="apercu"><canvas id="apercu" data-id="${p.id}" width="396" height="396"></canvas><div class="g"><h2>${esc(M.nomPiece(p))}</h2><p class="petit">${OBJETS[p.type].nom} ${qual(p)}<br>${h ? `Porté${masc(p) ? '' : 'e'} par ${esc(h.nom)}` : p.perdue ? `Perdu${masc(p) ? '' : 'e'} en mission` : p.garde ? `Mis${masc(p) ? '' : 'e'} de côté` : 'En vente à l’étal'}</p></div></div>
+  ${ongletsVue('piece', [['details', 'Détails'], ['livre', 'Son livre']], p.id)}
+  ${vues.piece === 'details' ? `<div class="c"><b>${puissance(p)}</b>, style ${styleDe(p).toLowerCase()}<br><span class="petit">Vaut environ ${M.valeur(e, p)} or, état ${p.etat} %</span>${barre(p.etat, 100, 'usure')}</div>${RARES[p.metal] || p.rune || p.gemme ? `<div class="c petit">${[RARES[p.metal] && `<b>${RARES[p.metal].nom}</b> : ${RARES[p.metal].effet}`, p.rune && `<b style="color:${RUNES[p.rune].coul}">Rune ${RUNES[p.rune].de}</b> : ${effetRune(p)}`, p.gemme && `<b>${GEMMES[p.gemme].nom}</b> : ${GEMMES[p.gemme].effet}`].filter(Boolean).join('<br>')}</div>` : ''}
+  ${p.perdue ? '' : `<div class="grille deux"><button class="b s" data-a="renommer" data-v="${p.id}">Personnaliser</button><button class="b s" data-a="reparer" data-v="${p.id}" ${!cr || e.fer < cr ? 'disabled' : ''}>${cr ? `Réparer (${cr} fer)` : 'En parfait état'}</button>${h ? '' : `<button class="b s" data-a="garde" data-v="${p.id}">${p.garde ? 'Remettre en vente' : 'Mettre de côté'}</button><button class="b s" data-a="refondre" data-v="${p.id}">Refondre</button>`}</div>`}`
+  : `${histoire([[L.jour, `${masc(p) ? 'Forgé' : 'Forgée'} ${p.par ? `par ${p.par}, apprenti de la maison` : 'de ta main'}.`], ...L.lignes])}
   ${L.porteurs.length ? `<h3>${masc(p) ? 'Porté' : 'Portée'} par</h3><div class="rang">${L.porteurs.map((x) => `<button class="b s p" data-a="heros" data-v="${x.id}">${esc((trouver(x.id) || x).nom)}</button>`).join('')}</div>` : ''}
-  ${OBJETS[p.type].emplacement !== 'arme' ? '' : tableau(L.tues, 'Monstres vaincus')}`);
+  ${OBJETS[p.type].emplacement !== 'arme' ? '' : tableau(L.tues, 'Monstres vaincus')}`}`, true, `piece:${p.id}:${vues.piece}`);
 }
 const tableau = (t, titre) => (Object.keys(t).length ? `<h3>${titre}</h3><div class="rang">${Object.entries(t).map(([k, n]) => `<span class="et">${im(D.imageMonstre(k), 34)} ${MONSTRES[k].nom} ×${n}</span>`).join('')}</div>` : '');
 const trouver = (id) => e.heros.find((h) => h.id === id) || e.morts.find((h) => h.id === id);
 
 // --- Boutique ---
-function vueBoutique() {
-  const p = M.palier(e), s = M.palierSuivant(e), c = e.clients[0], v = M.aVendre(e);
-  const tete = `<div class="c"><h3>${p.nom}</h3><div class="petit">Environ ${p.clients} clients par jour${s ? `, « ${s.nom} » à ${s.rep} de réputation` : ''}</div>${s ? barre(e.rep - p.rep, s.rep - p.rep, 'or') : ''}<div style="margin-top:8px">${RUMEURS[e.rumeur].objet ? `<b class="dore">Aujourd’hui :</b> ${RUMEURS[e.rumeur].texte} (+30 %)` : ''}<div class="petit">On dit que demain… ${RUMEURS[e.rumeurDemain].texte} On annonce ${AFFLUENCES[e.presageDemain].presage}</div></div></div>`;
-  let milieu;
-  if (!e.ouverte) milieu = `<div class="c">${presage()}<div class="petit">${v.length} pièce${v.length > 1 ? 's' : ''} à l’étal. Une fois ouverte, la boutique sert tous les clients du jour.</div></div><button class="b large" style="margin:0 0 9px" data-a="ouvrir">Ouvrir la boutique</button>${v.length ? '' : '<p class="petit centre">Ton étal est vide : forge d’abord de quoi vendre.</p>'}`;
-  else if (!c) milieu = `<div class="c centre"><p class="dit">La boutique est fermée pour ce soir.</p><p class="petit">${e.comptoir.ventes} vente${e.comptoir.ventes > 1 ? 's' : ''}, ${e.comptoir.or} or gagné${e.comptoir.or > 1 ? 's' : ''}.${e.comptoir.repartis ? ` ${e.comptoir.repartis > 1 ? `${e.comptoir.repartis} clients sont repartis` : 'Un client est reparti'} les mains vides.` : ''}${v.length ? ` ${v.length > 1 ? `${v.length} pièces restent` : 'Une pièce reste'} en stock pour demain.` : ''}</p>${parole ? `<p class="petit">${esc(parole)}</p>` : ''}</div>`;
-  else {
-    const sel = v.find((x) => x.id === marchandise);
-    milieu = `<div class="c"><b>${CLIENTS[c.type].nom}</b> <span class="petit">cherche ${OBJETS[c.objet].le}${e.clients.length > 1 ? `, encore ${e.clients.length - 1} derrière` : ''}</span><p class="dit" style="margin-top:6px">« ${esc(parole || c.dit)} »</p>
-    ${c.contre ? `<div class="rang"><button class="b" data-a="accepter">Accepter ${c.contre.prix} or</button><button class="b s" data-a="refuser">Refuser</button></div>`
-    : `${sel ? `<div class="grille">${Object.entries(PRIX).map(([k, x]) => `<button class="choix" data-a="proposer" data-v="${k}"><b class="dore">${Math.max(1, Math.round(M.valeur(e, sel) * x.mult))} or</b>${x.nom}</button>`).join('')}</div>` : `<p class="petit">${v.length ? 'Touche une pièce ci-dessous pour la proposer.' : 'Tu n’as plus rien à vendre.'}</p>`}
-    <button class="lien" data-a="renvoyer">Désolé, revenez demain</button>${v.length ? '' : `<button class="b s large" data-a="fermer-boutique">Plus rien à vendre : fermer la boutique</button>`}`}</div>
-    ${c.contre ? '' : `<div class="grille">${[...v].sort((a, b) => (b.type === c.objet) - (a.type === c.objet)).map((x) => `<button class="choix" data-a="marchandise" data-v="${x.id}" aria-pressed="${x.id === marchandise}">${im(D.imagePiece(x), 48)}<b>${esc(M.nomPiece(x))}</b>${M.valeur(e, x)} or</button>`).join('')}</div>`}`;
-  }
-  return `${milieu}<div style="height:10px"></div>${vueCommandes()}${tete}<h2>La réserve</h2>${reserve()}`;
+function vueComptoir() {
+  const p = M.palier(e), s = M.palierSuivant(e), c = e.clients[0], v = M.aVendre(e), R = RUMEURS[e.rumeur];
+  const jour = R.objet ? `<div><b class="dore">Aujourd’hui :</b> ${R.texte} (+30 %)</div>` : '', demain = `<div class="petit">On dit que demain… ${RUMEURS[e.rumeurDemain].texte} On annonce ${AFFLUENCES[e.presageDemain].presage}</div>`;
+  const maison = `<div class="c maison"><b>${p.nom}</b> <span class="petit">environ ${p.clients} clients par jour${s ? `, « ${s.nom} » à ${s.rep} de réputation` : ''}</span>${s ? barre(e.rep - p.rep, s.rep - p.rep, 'or') : ''}</div>`;
+  if (!e.ouverte) return `<div class="c">${presage()}<div class="petit">${v.length ? `${v.length} pièce${v.length > 1 ? 's' : ''} à l’étal. Ce qui n’est pas vendu reste en stock.` : 'Ton étal est vide : forge d’abord de quoi vendre.'}</div>${jour}</div>${maison}<button class="b large pied" data-a="ouvrir">Ouvrir la boutique</button>`;
+  if (!c) return `<div class="c"><p class="dit">La boutique est fermée pour ce soir.</p><div class="petit">${e.comptoir.ventes} vente${e.comptoir.ventes > 1 ? 's' : ''}, ${e.comptoir.or} or gagné${e.comptoir.or > 1 ? 's' : ''}.${e.comptoir.repartis ? ` ${e.comptoir.repartis > 1 ? `${e.comptoir.repartis} clients sont repartis` : 'Un client est reparti'} les mains vides.` : ''}${v.length ? ` ${v.length > 1 ? `${v.length} pièces restent` : 'Une pièce reste'} en stock pour demain.` : ''}${parole ? `<br>${esc(parole)}` : ''}</div></div><div class="c">${demain}</div>${maison}`;
+  const sel = v.find((x) => x.id === marchandise), l = [...v].sort((a, b) => (b.type === c.objet) - (a.type === c.objet));
+  return `<div class="c"><b>${CLIENTS[c.type].nom}</b> <span class="petit">cherche ${OBJETS[c.objet].le}${e.clients.length > 1 ? `, encore ${e.clients.length - 1} derrière` : ''}</span><p class="dit" style="margin-top:4px">« ${esc(parole || c.dit)} »</p>${!c.contre && !sel ? `<div class="petit">${v.length ? 'Touche une pièce pour la proposer.' : 'Tu n’as plus rien à vendre.'}</div>` : ''}</div>
+  ${c.contre ? `<div class="rang pied"><button class="b" data-a="accepter">Accepter ${c.contre.prix} or</button><button class="b s" data-a="refuser">Refuser</button></div>`
+  : `${v.length ? enPages('etal', l.map((x) => casePiece(x, 'marchandise', `${M.valeur(e, x)} or`, x.id === marchandise)), 'grille quatre') : ''}<div class="pied">${sel ? `<div class="grille">${Object.entries(PRIX).map(([k, x]) => `<button class="choix prix" data-a="proposer" data-v="${k}"><b class="dore">${Math.max(1, Math.round(M.valeur(e, sel) * x.mult))} or</b>${x.nom}</button>`).join('')}</div>` : ''}<div class="rang"><button class="b s p" data-a="renvoyer">Désolé, revenez demain</button>${v.length ? '' : '<button class="b s p" data-a="fermer-boutique">Fermer la boutique</button>'}</div></div>`}`;
+}
+function vueReserve() {
+  return `<div class="c"><b>Réserve</b> <span class="petit">${M.placesPrises(e)} places prises sur ${M.placesMax(e)}</span>${barre(M.placesPrises(e), M.placesMax(e), 'or')}</div>${enPages('reserve', Object.entries(DENREES).filter(([, d]) => M.ouvert(e, d)).map(([k, d]) => `<button class="choix" data-a="acheter" data-v="${k}" ${e.or < d.prix ? 'disabled' : ''}><b>${d.nom} : ${e[k]}</b>+${d.lot} pour ${d.prix} or</button>`), 'grille deux')}`;
 }
 function vueCommandes() {
-  if (!e.commandes.length) return '';
-  return `<h2>Les commandes</h2>${e.commandes.map((c) => { const l = M.livrables(e, c), j = c.limite - e.jour; return `<div class="c parchemin"><div class="l">${im(D.imagePiece({ type: c.type, style: 'solide', qualite: c.qmin, metal: c.metal, pommeau: 1, etat: 100 }), 56)}<div class="g"><b>${esc(c.client)}</b><div>${c.nombre} × ${OBJETS[c.type].nom.toLowerCase()} ${METAUX[c.metal].de}, au moins ${c.type === 'bouclier' ? QUALITES[c.qmin].nomM : QUALITES[c.qmin].nom}</div><div class="petit">${c.prise ? `${c.livrees} sur ${c.nombre}, ${j > 0 ? `encore ${j} jour${j > 1 ? 's' : ''}` : 'dernier jour !'}` : `À livrer en ${c.duree} jours`}, paie ${c.prix} or</div></div></div>
-  ${c.prise ? (l.length ? `<div class="grille" style="margin-top:8px">${l.map((p) => `<button class="choix" data-a="livrer" data-v="${c.id}:${p.id}">${im(D.imagePiece(p), 42)}<b>${esc(M.nomPiece(p))}</b>Livrer</button>`).join('')}</div>` : '<p class="petit" style="margin:8px 0 0">Rien en réserve qui convienne pour l’instant.</p>') : `<div class="rang"><button class="b" data-a="commande" data-v="${c.id}">Accepter</button><button class="b s" data-a="commande-non" data-v="${c.id}">Refuser</button></div>`}</div>`; }).join('')}`;
+  if (!e.commandes.length) return '<p class="vide">Aucune commande pour l’instant. Quand ta réputation grandit, des clients de marque passent commande.</p>';
+  return enPages('commandes', e.commandes.map((c) => { const n = M.livrables(e, c).length, j = c.limite - e.jour; return `<div class="c parchemin"><div class="l">${im(D.imagePiece({ type: c.type, style: 'solide', qualite: c.qmin, metal: c.metal, pommeau: 1, etat: 100 }), 52)}<div class="g"><b>${esc(c.client)}</b><div>${c.nombre} × ${OBJETS[c.type].nom.toLowerCase()} ${METAUX[c.metal].de}, au moins ${c.type === 'bouclier' ? QUALITES[c.qmin].nomM : QUALITES[c.qmin].nom}</div><div class="petit">${c.prise ? `${c.livrees} sur ${c.nombre}, ${j > 0 ? `encore ${j} jour${j > 1 ? 's' : ''}` : 'dernier jour !'}` : `À livrer en ${c.duree} jours`}, paie ${c.prix} or</div></div></div>
+  ${c.prise ? (n ? `<button class="b large" data-a="choisir-livraison" data-v="${c.id}">Livrer (${n} pièce${n > 1 ? 's' : ''} possible${n > 1 ? 's' : ''})</button>` : '<p class="petit" style="margin:8px 0 0">Rien en réserve qui convienne pour l’instant.</p>') : `<div class="rang"><button class="b" data-a="commande" data-v="${c.id}">Accepter</button><button class="b s" data-a="commande-non" data-v="${c.id}">Refuser</button></div>`}</div>`; }));
+}
+function livraison(id) {
+  const c = e.commandes.find((x) => x.id === Number(id)), l = c ? M.livrables(e, c) : []; if (!l.length) return fermer();
+  ouvrir(`<h2>Pour ${esc(c.client)}</h2><p class="petit">Encore ${c.nombre - c.livrees} à livrer. Touche la pièce à donner.</p>${enPages('livraison', l.map((p) => casePiece(p, 'livrer', `${M.valeur(e, p)} or`).replace(`data-v="${p.id}"`, `data-v="${c.id}:${p.id}"`)), 'grille quatre')}`);
 }
 function vente(r) {
   marchandise = null;
@@ -176,29 +235,37 @@ function vente(r) {
 }
 
 // --- Taverne ---
-const etiquettes = (h) => `<span class="et">${nomDe(TRAITS[h.trait], h)}</span>${h.passifs.map((k) => `<span class="et dore">${PASSIFS[k].nom}</span>`).join('')}${h.eleve ? '<span class="et">Mentor</span>' : ''}${h.mentor ? '<span class="et">Élève</span>' : ''}${h.bravoure ? '<span class="et vert">Bravoure</span>' : h.courage ? '<span class="et vert">Courage</span>' : ''}${M.blesse(h) && !h.mort ? `<span class="et rouge">${acc(h, 'Blessé', 'Blessée')}</span>` : ''}`;
-function vueTaverne() {
-  const c = CELLIER, plein = e.heros.length >= M.tailleGuilde(e);
-  return `<button class="c l" style="width:100%;text-align:left" data-a="guilde">${im(D.imageBanniere(e.guilde), 44, 54)}<div class="g"><h3>${esc(e.guilde.nom)}</h3><div class="petit">${e.heros.length} aventurier${e.heros.length > 1 ? 's' : ''} sur ${M.tailleGuilde(e)}. Toucher pour changer la bannière</div></div></button>${e.heros.length ? e.heros.map((h) => `<button class="c l" style="width:100%;text-align:left" data-a="heros" data-v="${h.id}">${im(D.imageHeros(h), 60, 64)}<div class="g"><div class="nom">${nomComplet(h)}</div><div class="petit">${nomDe(METIERS[h.metier], h)}, niveau ${h.niv}, ${h.pv}/${M.pvMax(h)} vie</div>${barre(h.pv, M.pvMax(h))}${etiquettes(h)}${h.choixPassif ? '<span class="et dore">Talent à choisir !</span>' : ''}${h.arme ? '' : '<span class="et rouge">Sans arme</span>'}</div></button>`).join('') : '<p class="vide">Personne n’a encore rejoint ta guilde.</p>'}
-  <h2>Au comptoir ce soir</h2>${e.candidats.map((h) => { const p = M.prixRecrue(e, h); return `<div class="c"><div class="l">${im(D.imageHeros(h), 60, 64)}<div class="g"><div class="nom">${esc(h.nom)}</div><div class="petit">${nomDe(METIERS[h.metier], h)} de niveau ${h.niv} : ${METIERS[h.metier].effet}</div><div class="petit">${nomDe(TRAITS[h.trait], h)} : ${(h.f && TRAITS[h.trait].effetF) || TRAITS[h.trait].effet}</div></div></div><button class="b large" data-a="recruter" data-v="${h.id}" ${plein || e.or < p ? 'disabled' : ''}>${plein ? 'Toutes les chambres sont prises' : p ? `Recruter pour ${p} or` : 'Recruter contre une bonne arme'}</button></div>`; }).join('') || '<p class="vide">Le comptoir est désert. D’autres voyageurs passeront demain.</p>'}
-  <h2>Le cellier</h2><div class="c"><b>${e.vivres} vivres, ${e.boissons} boissons</b><div class="petit">Repas et chopes se servent depuis la fiche d’un héros.</div><div class="rang"><button class="b s p" data-a="acheter" data-v="vivres" ${e.or < DENREES.vivres.prix ? 'disabled' : ''}>+4 vivres, ${DENREES.vivres.prix} or</button><button class="b s p" data-a="acheter" data-v="boissons" ${e.or < DENREES.boissons.prix ? 'disabled' : ''}>+4 boissons, ${DENREES.boissons.prix} or</button></div>
-  <button class="b large" data-a="servir" data-v="festin:0" ${e.vivres < c.festin.vivres || e.boissons < c.festin.boissons || !e.heros.length ? 'disabled' : ''}>Festin (${c.festin.vivres} vivres, ${c.festin.boissons} boissons)</button><p class="petit" style="margin:6px 0 0">Le festin ${c.festin.effet}.</p></div>
-  <div class="rang"><button class="b s" data-a="crypte">La crypte (${e.morts.length})</button><button class="b s" data-a="bestiaire">Le bestiaire</button></div>`;
+const blessure = (h) => `${acc(h, 'Blessé', 'Blessée')}${h.repos > 0 ? `, ${h.repos} jour${h.repos > 1 ? 's' : ''} de repos` : ''}`;
+const etiquettes = (h) => `${h.eleve ? '<span class="et">Mentor</span>' : ''}${h.mentor ? '<span class="et">Élève</span>' : ''}${h.bravoure ? '<span class="et vert">Bravoure</span>' : h.courage ? '<span class="et vert">Courage</span>' : ''}${M.blesse(h) && !h.mort ? `<span class="et rouge">${blessure(h)}</span>` : ''}`;
+function vueGuilde() {
+  return `<button class="c l bande" data-a="guilde">${im(D.imageBanniere(e.guilde), 30, 37)}<div class="g"><b>${esc(e.guilde.nom)}</b><div class="petit">${e.heros.length} aventurier${e.heros.length > 1 ? 's' : ''} sur ${M.tailleGuilde(e)}</div></div><span class="petit">Bannière</span></button>${e.heros.length ? enPages('guilde', e.heros.map((h) => `<button class="choix heros" data-a="heros" data-v="${h.id}">${im(D.imageHeros(h), 48, 51)}<span class="g"><b class="coupe nom">${esc(h.nom)}</b><span class="petit">${nomDe(METIERS[h.metier], h)}, niv. ${h.niv}</span>${barre(h.pv, M.pvMax(h))}${h.choixPassif ? '<span class="et dore">Talent !</span>' : ''}${h.arme ? '' : '<span class="et rouge">Sans arme</span>'}${M.blesse(h) ? `<span class="et rouge">${blessure(h)}</span>` : ''}</span></button>`), 'grille deux') : '<p class="vide">Personne n’a encore rejoint ta guilde.</p><button class="b large" data-a="onglet" data-v="recruter">Voir qui est au comptoir</button>'}`;
 }
+function vueRecruter() {
+  const plein = e.heros.length >= M.tailleGuilde(e);
+  return e.candidats.length ? enPages('recruter', e.candidats.map((h) => { const p = M.prixRecrue(e, h); return `<div class="c"><div class="l">${im(D.imageHeros(h), 56, 60)}<div class="g"><div class="nom">${esc(h.nom)}</div><div class="petit">${nomDe(METIERS[h.metier], h)} de niveau ${h.niv} : ${METIERS[h.metier].effet}</div><div class="petit">${nomDe(TRAITS[h.trait], h)} : ${(h.f && TRAITS[h.trait].effetF) || TRAITS[h.trait].effet}</div></div></div><button class="b p large" data-a="recruter" data-v="${h.id}" ${plein || e.or < p ? 'disabled' : ''}>${plein ? 'Toutes les chambres sont prises' : p ? `Recruter pour ${p} or` : 'Recruter contre une bonne arme'}</button></div>`; })) : '<p class="vide">Le comptoir est désert. D’autres voyageurs passeront demain.</p>';
+}
+function vueCellier() {
+  const c = CELLIER, achat = (k) => `<button class="choix" data-a="acheter" data-v="${k}" ${e.or < DENREES[k].prix ? 'disabled' : ''}><b>${DENREES[k].nom} : ${e[k]}</b>+${DENREES[k].lot} pour ${DENREES[k].prix} or</button>`;
+  return `<div class="grille deux">${achat('vivres')}${achat('boissons')}</div><p class="petit centre note">Repas et chopes se servent depuis la fiche d’un héros. Le festin ${c.festin.effet}.</p><button class="b large pied" data-a="servir" data-v="festin:0" ${e.vivres < c.festin.vivres || e.boissons < c.festin.boissons || !e.heros.length ? 'disabled' : ''}>Festin (${c.festin.vivres} vivres, ${c.festin.boissons} boissons)</button>`;
+}
+const vueSouvenirs = () => `<div class="grille deux"><button class="choix" data-a="crypte">${im(D.imageTombe(e.morts.at(-1) || { nom: '', app: {}, niv: 1, mort: { jour: 1 } }), 66, 80)}<b>La crypte</b>${e.morts.length ? `${e.morts.length} tombe${e.morts.length > 1 ? 's' : ''}` : 'Aucune tombe'}</button><button class="choix" data-a="bestiaire">${im(D.imageMonstre('loup'), 80)}<b>Le bestiaire</b>${Object.keys(e.bestiaire).length} créature${Object.keys(e.bestiaire).length > 1 ? 's' : ''} connue${Object.keys(e.bestiaire).length > 1 ? 's' : ''}</button></div>`;
 function ficheHeros(h) {
-  const L = h.livre, mort = h.mort, niv = NIVEAUX[h.niv];
-  const eq = (q, n) => { const p = h[q] && M.pieceDe(e, h[q]); return `<button class="c l" style="width:100%;text-align:left" data-a="equiper" data-v="${h.id}:${q}">${p ? im(D.imagePiece(p), 46) : ''}<div class="g"><div class="nom">${p ? esc(M.nomPiece(p)) : `Aucun${q === 'bouclier' ? '' : 'e'} ${n}`}</div><div class="petit">${p ? `${puissance(p)}, état ${p.etat} %` : 'Toucher pour en donner'}</div></div></button>`; };
-  ouvrir(`<div class="centre">${im(D.imageHeros(h, mort), 108, 115)}<h2>${esc(h.nom)}</h2>${h.titre ? `<div class="dore"><i>${esc(h.titre)}</i></div>` : ''}${h.devise ? `<p class="dit">« ${esc(h.devise)} »</p>` : ''}<p class="petit" style="margin:0">${nomDe(METIERS[h.metier], h)}, niveau ${h.niv} (${M.nomNiveau(h)})<br>${nomDe(TRAITS[h.trait], h)} : ${(h.f && TRAITS[h.trait].effetF) || TRAITS[h.trait].effet}${h.passifs.map((k) => `<br><b class="dore">${PASSIFS[k].nom}</b> : ${PASSIFS[k].effet}`).join('')}${h.serment ? `<br><b class="rouge">Serment</b> : +30 % de force contre ${MONSTRES[h.serment].le}` : ''}</p></div>
-  ${mort ? `<p class="dit centre rouge" style="margin-top:10px">${acc(h, 'Tombé', 'Tombée')} le jour ${mort.jour} ${mort.lieu}, face à ${mort.par}.</p>
-    <h3>Épitaphe</h3><textarea id="epitaphe" rows="2" maxlength="120" placeholder="Quelques mots pour ne pas oublier…">${esc(h.epitaphe)}</textarea><div class="rang"><button class="b s" data-a="epitaphe" data-v="${h.id}">Graver</button><button class="b" data-a="bougie" data-v="${h.id}" ${h.bougie ? 'disabled' : ''}>${h.bougie ? 'Une bougie brûle' : 'Allumer une bougie'}</button></div>`
-  : `<div class="c" style="margin-top:12px">Vie ${h.pv}/${M.pvMax(h)}${barre(h.pv, M.pvMax(h))}<div style="margin-top:8px">${niv ? `Encore ${niv.xp - h.xp} réussite${niv.xp - h.xp > 1 ? 's' : ''} avant le niveau ${h.niv + 1}${barre(h.xp - NIVEAUX[h.niv - 1].xp, niv.xp - NIVEAUX[h.niv - 1].xp, 'or')}` : 'Niveau maximum : une légende vivante'}</div></div>
-    ${vueMentor(h)}
-    ${h.choixPassif ? `<h3 class="dore">Quel talent apprendre ?</h3><div class="grille deux">${h.choixPassif.map((k) => `<button class="choix" data-a="passif" data-v="${h.id}:${k}"><b>${PASSIFS[k].nom}</b>${PASSIFS[k].effet}</button>`).join('')}</div>` : ''}
-    <h3>Équipement</h3>${eq('arme', 'arme')}${eq('bouclier', 'bouclier')}${M.ouvert(e, OBJETS.armure) ? eq('armure', 'armure') : ''}
-    <div class="rang"><button class="b s p" data-a="servir" data-v="repas:${h.id}">Repas (${h.trait === 'gourmand' ? 4 : 2} vivres)</button><button class="b s p" data-a="servir" data-v="chope:${h.id}">Chope (1 boisson)</button><button class="b s p" data-a="apparence" data-v="${h.id}">Personnaliser</button></div>`}
-  <h3>Son livre</h3><p class="petit" style="margin:0 0 6px">${L.missions} mission${L.missions > 1 ? 's' : ''}, ${L.reussites} réussie${L.reussites > 1 ? 's' : ''}, ${L.blessures} blessure${L.blessures > 1 ? 's' : ''} grave${L.blessures > 1 ? 's' : ''}${L.compagnons.length ? `<br>Compagnons : ${esc(L.compagnons.join(', '))}` : ''}</p>
-  <ul class="livre">${L.lignes.map(([j, t]) => `<li><b>Jour ${j}</b><span>${esc(t)}</span></li>`).join('')}</ul>${tableau(L.tues, 'Monstres vaincus')}
-  ${L.armes.length ? `<h3>Pièces portées</h3><div class="rang">${L.armes.map((x) => { const p = M.pieceDe(e, x.id); return p ? `<button class="b s p" data-a="piece" data-v="${p.id}">${esc(M.nomPiece(p))}</button>` : `<span class="et">${esc(x.nom)}, plus en ta possession</span>`; }).join('')}</div>` : ''}`);
+  const L = h.livre, mort = h.mort, niv = NIVEAUX[h.niv], rang = mort ? [...e.morts].reverse() : e.heros, i = rang.indexOf(h), T = TRAITS[h.trait];
+  const l = mort ? [['epitaphe', 'Épitaphe'], ['livre', 'Son livre']] : [['equipement', 'Équipement'], ['talents', 'Talents'], ['livre', 'Son livre']];
+  if (!l.some(([k]) => k === vues.heros)) vues.heros = l[0][0];
+  const eleve = !mort && h.niv >= NIVEAU_MENTOR && !h.eleve && !h.mentor && M.elevesPossibles(e, h).length;
+  const eq = (q, n) => { const p = h[q] && M.pieceDe(e, h[q]); return `<button class="choix" data-a="equiper" data-v="${h.id}:${q}">${p ? `${im(D.imagePiece(p), 50)}<b class="coupe">${esc(M.nomPiece(p))}</b>${puissance(p)}${p.etat < 100 ? barre(p.etat, 100, 'usure') : ''}` : `<span class="gros">+</span><b>${n}</b>Aucun${q === 'bouclier' ? '' : 'e'}`}</button>`; };
+  const page = {
+    epitaphe: () => `<p class="dit centre rouge">${acc(h, 'Tombé', 'Tombée')} le jour ${mort.jour} ${mort.lieu}, face à ${mort.par}.</p><textarea id="epitaphe" rows="2" maxlength="120" aria-label="Épitaphe" placeholder="Quelques mots pour ne pas oublier…">${esc(h.epitaphe)}</textarea><div class="rang"><button class="b s" data-a="epitaphe" data-v="${h.id}">Graver</button><button class="b" data-a="bougie" data-v="${h.id}" ${h.bougie ? 'disabled' : ''}>${h.bougie ? 'Une bougie brûle' : 'Allumer une bougie'}</button></div>`,
+    equipement: () => `<div class="grille">${eq('arme', 'Arme')}${eq('bouclier', 'Bouclier')}${M.ouvert(e, OBJETS.armure) ? eq('armure', 'Armure') : ''}</div><div class="c petit" style="margin:9px 0">Vie ${h.pv}/${M.pvMax(h)}${barre(h.pv, M.pvMax(h))}<div style="margin-top:6px">${niv ? `Encore ${niv.xp - h.xp} réussite${niv.xp - h.xp > 1 ? 's' : ''} avant le niveau ${h.niv + 1}${barre(h.xp - NIVEAUX[h.niv - 1].xp, niv.xp - NIVEAUX[h.niv - 1].xp, 'or')}` : 'Niveau maximum : une légende vivante'}</div></div>
+      <div class="grille"><button class="b s p" data-a="servir" data-v="repas:${h.id}">Repas<br><small>${h.trait === 'gourmand' ? 4 : 2} vivres</small></button><button class="b s p" data-a="servir" data-v="chope:${h.id}">Chope<br><small>1 boisson</small></button><button class="b s p" data-a="apparence" data-v="${h.id}">Modifier<br><small>son allure</small></button></div>`,
+    talents: () => `${h.choixPassif ? `<h3 class="dore">Quel talent apprendre ?</h3><div class="grille deux">${h.choixPassif.map((k) => `<button class="choix" data-a="passif" data-v="${h.id}:${k}"><b>${PASSIFS[k].nom}</b>${PASSIFS[k].effet}</button>`).join('')}</div>` : ''}<div class="c petit" style="margin-top:4px"><b>${nomDe(T, h)}</b> : ${(h.f && T.effetF) || T.effet}${h.passifs.map((k) => `<br><b class="dore">${PASSIFS[k].nom}</b> : ${PASSIFS[k].effet}`).join('')}${h.serment ? `<br><b class="rouge">Serment</b> : +30 % de force contre ${MONSTRES[h.serment].le}` : ''}${h.passifs.length || h.choixPassif ? '' : '<br>Un premier talent s’apprend au niveau 3.'}</div>${vueMentor(h)}`,
+    livre: () => `<p class="petit" style="margin:0 0 6px">${L.missions} mission${L.missions > 1 ? 's' : ''}, ${L.reussites} réussie${L.reussites > 1 ? 's' : ''}, ${L.blessures} blessure${L.blessures > 1 ? 's' : ''} grave${L.blessures > 1 ? 's' : ''}${L.compagnons.length ? `<br>Compagnons : ${esc(L.compagnons.join(', '))}` : ''}</p>${histoire(L.lignes)}${tableau(L.tues, 'Monstres vaincus')}
+      ${L.armes.length ? `<h3>Pièces portées</h3><div class="rang">${L.armes.map((x) => { const p = M.pieceDe(e, x.id); return p ? `<button class="b s p" data-a="piece" data-v="${p.id}">${esc(M.nomPiece(p))}</button>` : `<span class="et">${esc(x.nom)}, plus en ta possession</span>`; }).join('')}</div>` : ''}`,
+  }[vues.heros]();
+  const fleche = (d, t, n) => (rang.length > 1 ? `<button class="fleche" data-a="heros" data-v="${rang[(i + d + rang.length) % rang.length].id}" aria-label="${n}">${t}</button>` : '');
+  ouvrir(`<div class="l tete">${fleche(-1, '‹', 'Héros précédent')}${im(D.imageHeros(h, mort), 84, 90)}<div class="g"><h2>${esc(h.nom)}</h2>${h.titre ? `<div class="dore"><i>${esc(h.titre)}</i></div>` : ''}<div class="petit">${nomDe(METIERS[h.metier], h)}, niveau ${h.niv}<br>${M.nomNiveau(h)}</div>${h.devise ? `<div class="petit"><i>« ${esc(h.devise)} »</i></div>` : ''}<div>${etiquettes(h)}</div></div>${fleche(1, '›', 'Héros suivant')}</div>
+  ${ongletsVue('heros', l, h.id, h.choixPassif || eleve ? ['talents'] : [])}${page}`, true, `heros:${h.id}:${vues.heros}`);
 }
 function vueMentor(h) {
   const m = h.mentor && trouver(h.mentor), x = h.eleve && trouver(h.eleve), l = M.elevesPossibles(e, h);
@@ -209,65 +276,73 @@ function vueMentor(h) {
 }
 function guilde() {
   const g = e.guilde;
-  ouvrir(`<div class="centre">${im(D.imageBanniere(g), 110, 136)}</div><h3>Nom de la guilde</h3><input type="text" id="nom-guilde" maxlength="28" value="${esc(g.nom)}" autocomplete="off"><h3>Emblème</h3><div class="grille">${EMBLEMES.map((k, i) => `<button class="choix" data-a="banniere" data-v="embleme:${i}" aria-pressed="${g.embleme === i}" aria-label="Emblème ${i + 1}">${im(D.imageEmbleme(i), 40)}</button>`).join('')}</div><h3>Couleur</h3><div class="pastilles">${COULEURS_GUILDE.map((c, i) => `<button style="background:${c}" data-a="banniere" data-v="couleur:${i}" aria-pressed="${g.couleur === i}" aria-label="Couleur ${i + 1}"></button>`).join('')}</div><button class="b large" data-a="guilde-finie">Hisser la bannière</button>`, false);
+  ouvrir(`<div class="l">${im(D.imageBanniere(g), 72, 89)}<div class="g"><h3 style="margin-top:0">Nom de la guilde</h3><input type="text" id="nom-guilde" maxlength="28" value="${esc(g.nom)}" autocomplete="off"></div></div><h3>Emblème</h3><div class="grille">${EMBLEMES.map((k, i) => `<button class="choix" data-a="banniere" data-v="embleme:${i}" aria-pressed="${g.embleme === i}" aria-label="Emblème ${i + 1}">${im(D.imageEmbleme(i), 36)}</button>`).join('')}</div><h3>Couleur</h3><div class="pastilles">${COULEURS_GUILDE.map((c, i) => `<button style="background:${c}" data-a="banniere" data-v="couleur:${i}" aria-pressed="${g.couleur === i}" aria-label="Couleur ${i + 1}"></button>`).join('')}</div><button class="b large" data-a="guilde-finie">Hisser la bannière</button>`, false);
 }
 function choixPiece(h, q) {
   const l = M.enReserve(e).filter((p) => OBJETS[p.type].emplacement === q).sort((a, b) => b.qualite - a.qualite || b.etat - a.etat), a = h[q];
-  ouvrir(`<h2>Pour ${esc(h.nom)}</h2>${l.length ? l.map((p) => `<button class="c l" style="width:100%;text-align:left" data-a="donner" data-v="${h.id}:${q}:${p.id}">${im(D.imagePiece(p), 48)}<div class="g"><div class="nom">${esc(M.nomPiece(p))}</div><div class="petit">${qual(p)}, ${puissance(p).toLowerCase()}, état ${p.etat} %, vaut ${M.valeur(e, p)} or</div></div></button>`).join('') : `<p class="vide">Rien en réserve. Il faut forger ${q === 'arme' ? 'une épée ou une hache' : q === 'armure' ? 'une armure' : 'un bouclier'}.</p>`}${a ? `<button class="b s large" data-a="donner" data-v="${h.id}:${q}:0">Reprendre ${esc(M.nomPiece(M.pieceDe(e, a)))}</button>` : ''}<button class="b s large" data-a="heros" data-v="${h.id}">Retour</button>`, false);
+  ouvrir(`<h2>Pour ${esc(h.nom)}</h2>${l.length ? enPages(`choix-${q}`, l.map((p) => `<button class="c l" data-a="donner" data-v="${h.id}:${q}:${p.id}">${im(D.imagePiece(p), 48)}<div class="g"><div class="nom">${esc(M.nomPiece(p))}</div><div class="petit">${qual(p)}, ${puissance(p).toLowerCase()}, état ${p.etat} %, vaut ${M.valeur(e, p)} or</div></div></button>`)) : `<p class="vide">Rien en réserve. Il faut forger ${q === 'arme' ? 'une épée ou une hache' : q === 'armure' ? 'une armure' : 'un bouclier'}.</p>`}${a ? `<button class="b s large" data-a="donner" data-v="${h.id}:${q}:0">Reprendre ${esc(M.nomPiece(M.pieceDe(e, a)))}</button>` : ''}<button class="b s large" data-a="heros" data-v="${h.id}">Retour</button>`, false);
 }
 function apparence(h) {
   const past = (k, t) => `<h3>${t}</h3><div class="pastilles">${APPARENCE[k].map((c, i) => `<button style="background:${c}" data-a="look" data-v="${h.id}:${k}:${i}" aria-pressed="${h.app[k] === i}" aria-label="${t} ${i + 1}"></button>`).join('')}</div>`;
-  ouvrir(`<div class="centre">${im(D.imageHeros(h), 120, 128)}</div><h3>Nom</h3><input type="text" id="nom-heros" maxlength="18" value="${esc(h.nom)}" autocomplete="off"><h3>Devise</h3><input type="text" id="devise" maxlength="40" placeholder="Jamais sans mon bouclier…" value="${esc(h.devise)}" autocomplete="off">
-  ${past('peau', 'Peau')}<h3>Coiffure</h3><div class="pastilles mots">${APPARENCE.coiffure.map((c, i) => `<button data-a="look" data-v="${h.id}:coiffure:${i}" aria-pressed="${h.app.coiffure === i}">${NOMS_COIFFURE[c]}</button>`).join('')}</div>${past('cheveux', 'Couleur des cheveux')}
-  <h3>Barbe</h3><div class="pastilles mots">${['Sans', 'Avec'].map((c, i) => `<button data-a="look" data-v="${h.id}:barbe:${i}" aria-pressed="${h.app.barbe === i}">${c}</button>`).join('')}</div>${past('tenue', 'Tenue')}
-  <h3>On dit</h3><div class="pastilles mots">${['il', 'elle'].map((c, i) => `<button data-a="look" data-v="${h.id}:f:${i}" aria-pressed="${Number(h.f) === i}">${c}</button>`).join('')}</div><button class="b large" data-a="look-fini" data-v="${h.id}">C’est parfait</button>`, false);
+  const mots = (k, t, l, v) => `<h3>${t}</h3><div class="pastilles mots">${l.map((c, i) => `<button data-a="look" data-v="${h.id}:${k}:${i}" aria-pressed="${v === i}">${c}</button>`).join('')}</div>`;
+  const page = {
+    nom: () => `<h3>Nom</h3><input type="text" id="nom-heros" maxlength="18" value="${esc(h.nom)}" autocomplete="off"><h3>Devise</h3><input type="text" id="devise" maxlength="40" placeholder="Jamais sans mon bouclier…" value="${esc(h.devise)}" autocomplete="off">${mots('f', 'On dit', ['il', 'elle'], Number(h.f))}`,
+    visage: () => past('peau', 'Peau') + mots('barbe', 'Barbe', ['Sans', 'Avec'], h.app.barbe), cheveux: () => mots('coiffure', 'Coiffure', APPARENCE.coiffure.map((c) => NOMS_COIFFURE[c]), h.app.coiffure) + past('cheveux', 'Couleur des cheveux'), tenue: () => past('tenue', 'Tenue'),
+  }[vues.look]();
+  ouvrir(`<div class="centre">${im(D.imageHeros(h), 112, 119)}</div>${ongletsVue('look', [['nom', 'Nom'], ['visage', 'Visage'], ['cheveux', 'Cheveux'], ['tenue', 'Tenue']], h.id)}${page}<button class="b large pied" data-a="look-fini" data-v="${h.id}">C’est parfait</button>`, false, `look:${h.id}:${vues.look}`);
 }
 function crypte() {
-  ouvrir(`<h2>La crypte</h2><p class="petit">Sous la taverne reposent celles et ceux qui ne sont pas revenus. Touche une tombe pour rouvrir son livre.</p>${e.morts.length ? `<div class="tombes">${[...e.morts].reverse().map((h) => `<button data-a="heros" data-v="${h.id}">${im(D.imageTombe(h), 96, 116)}<b>${esc(h.nom)}</b><br><span class="petit">niveau ${h.niv}, jour ${h.mort.jour}</span></button>`).join('')}</div>` : '<p class="vide">Aucune tombe pour l’instant. Prends soin de ta guilde.</p>'}`);
+  ouvrir(`<h2>La crypte</h2><p class="petit">Ici reposent celles et ceux qui ne sont pas revenus. Touche une tombe pour rouvrir son livre.</p>${e.morts.length ? enPages('crypte', [...e.morts].reverse().map((h) => `<button data-a="heros" data-v="${h.id}">${im(D.imageTombe(h), 96, 116)}<b>${esc(h.nom)}</b><br><span class="petit">niveau ${h.niv}, jour ${h.mort.jour}</span></button>`), 'tombes') : '<p class="vide">Aucune tombe pour l’instant. Prends soin de ta guilde.</p>'}`);
 }
 function bestiaire() {
-  const l = (u) => Object.entries(MONSTRES).filter(([, m]) => !!m.unique === u).map(([k, m]) => { const n = e.bestiaire[k], v = e.vaincus[k]; return `<div class="c l">${im(D.imageMonstre(k, !n && !u), 60)}<div class="g"><b>${n || u ? m.nom : 'Inconnu'}</b>${n ? ` <span class="petit">vaincu ${n} fois</span>` : ''}<div class="petit">${n || u ? m.desc : 'Tes héros ne l’ont pas encore vaincu.'}${m.pouvoir ? `<br><span class="rouge">${m.pouvoir}</span>` : ''}${n && m.craint ? `<br><span style="color:${RUNES[m.craint].coul}">Craint ${{ feu: 'le feu', foudre: 'la foudre', poison: 'le poison', glace: 'la glace', tenebres: 'les ténèbres' }[m.craint]}.</span>` : ''}${n && m.peur && !u ? '<br><span class="rouge">Fait peur.</span>' : ''}${v ? `<br><span class="dore">Abattu le jour ${v.jour} par ${esc(v.par.join(' et '))}.</span>` : ''}</div></div></div>`; }).join('');
-  ouvrir(`<h2>Le bestiaire</h2><h3>Monstres uniques</h3>${l(true)}<h3>Monstres communs</h3>${l(false)}`);
+  const u = vues.bestiaire === 'uniques', l = Object.entries(MONSTRES).filter(([, m]) => !!m.unique === u).map(([k, m]) => { const n = e.bestiaire[k], v = e.vaincus[k]; return `<div class="c l">${im(D.imageMonstre(k, !n && !u), 60)}<div class="g"><b>${n || u ? m.nom : 'Inconnu'}</b>${n ? ` <span class="petit">vaincu ${n} fois</span>` : ''}<div class="petit">${n || u ? m.desc : 'Tes héros ne l’ont pas encore vaincu.'}${m.pouvoir ? `<br><span class="rouge">${m.pouvoir}</span>` : ''}${n && m.craint ? `<br><span style="color:${RUNES[m.craint].coul}">Craint ${{ feu: 'le feu', foudre: 'la foudre', poison: 'le poison', glace: 'la glace', tenebres: 'les ténèbres' }[m.craint]}.</span>` : ''}${n && m.peur && !u ? '<br><span class="rouge">Fait peur.</span>' : ''}${v ? `<br><span class="dore">Abattu le jour ${v.jour} par ${esc(v.par.join(' et '))}.</span>` : ''}</div></div></div>`; });
+  ouvrir(`<h2>Le bestiaire</h2>${ongletsVue('bestiaire', [['uniques', 'Monstres uniques'], ['communs', 'Monstres communs']])}${enPages(`bestiaire-${vues.bestiaire}`, l)}`, true, `bestiaire:${vues.bestiaire}`);
 }
 
 // --- Missions ---
-function vueMissions() {
-  return `<h2>Le tableau des missions</h2><p class="petit" style="margin:0 2px 8px">Une seule expédition par nuit. Partir ou dormir termine la journée${e.clients.length || !e.ouverte ? ', et les clients qui attendent s’en iront' : ''}.</p>${M.missions(e).map((m) => { const bloque = m.niveau && !e.heros.some((h) => h.niv >= m.niveau), l = [...new Set(m.salles.flat())];
-    return `<button class="c l" style="width:100%;text-align:left${m.unique ? ';border-color:var(--braise)' : ''}" data-a="mission" data-v="${m.id}">${im(D.imageMonstre(l.at(-1)), 60)}<div class="g"><div class="nom">${esc(m.nom)}</div><div class="petit">${esc(m.texte)}</div>${m.unique ? '<span class="et dore">Boss</span>' : ''}${m.niveau ? `<span class="et ${bloque ? 'rouge' : 'vert'}">Niveau ${m.niveau} exigé</span>` : ''}<span class="et">${m.or[0]} à ${m.or[1]} or</span><span class="et">+${m.rep} réputation</span>${m.mortel ? '<span class="et rouge">Mortel</span>' : '<span class="et vert">Sans danger de mort</span>'}${butin(m, 22)}</div></button>`; }).join('')}
-  <button class="b s large" data-a="dormir">Aller dormir sans mission</button>${e.vaincus.gorm ? '<p class="vide">La route du Nord est libre. Au-delà du col, une crypte et son roi sans nom attendent le prochain chapitre.</p>' : ''}`;
+// Les missions d'un lieu de la carte : la sienne, et les pièces qu'on y a laissées.
+const missionsDe = (k) => M.missions(e).filter((m) => m.id === k || (m.id.startsWith('retrouver:') && e.perdus.find((q) => `retrouver:${q.id}` === m.id)?.mission === k));
+function vueLieu() {
+  if (!lieuVu) return `<p class="dit centre">Touche un lieu de la carte.</p><p class="petit centre" style="margin:0">Une seule expédition par nuit. Partir ou dormir termine la journée${e.clients.length || !e.ouverte ? ', et les clients qui attendent s’en iront' : ''}.${e.vaincus.gorm ? '<br><i>La route du Nord est libre. Au-delà du col, une crypte et son roi sans nom attendent le prochain chapitre.</i>' : ''}</p><button class="b s large pied" data-a="dormir">Aller dormir sans mission</button>`;
+  const l = missionsDe(lieuVu), m = l[choixLieu] || l[0], x = '<button class="fleche" data-a="lieu" data-v="" aria-label="Fermer la fiche">×</button>';
+  if (!m) return `<div class="l"><div class="g"><p class="dit">${D.LIEUX[lieuVu][2]} est un endroit sûr, maintenant.</p><p class="petit" style="margin:0">Son maître a été vaincu. Il n’y a plus rien à y faire.</p></div>${x}</div>`;
+  const bloque = m.niveau && !e.heros.some((h) => h.niv >= m.niveau), s = [...new Set(m.salles.flat())];
+  return `<div class="l">${im(D.imageMonstre(s.at(-1)), 54)}<div class="g"><div class="nom">${esc(m.nom)}</div><div>${m.unique ? '<span class="et dore">Boss</span>' : ''}${m.niveau ? `<span class="et ${bloque ? 'rouge' : 'vert'}">Niveau ${m.niveau} exigé</span>` : ''}${m.mortel ? '<span class="et rouge">Mortel</span>' : '<span class="et vert">Sans danger de mort</span>'}${m.menace ? `<span class="et rouge">${MENACES[m.menace]}</span>` : ''}${m.plafond ? `<span class="et">Forme jusqu’au niveau ${m.plafond}</span>` : ''}</div></div>${x}</div>
+  <p class="petit texte">${m.menace ? `On y est trop venu : ennemis plus forts, mais +${Math.round(m.menace * DIFFICULTE.menace.or * 100)} % d’or. Le lieu se calme si on l’évite.` : esc(m.texte)}</p><div class="gains"><span class="et">${m.or[0]} à ${m.or[1]} or</span><span class="et">+${m.rep} réputation</span>${butin(m, 20)}</div>
+  <div class="rang pied">${l.length > 1 ? `<button class="b s" data-a="autre-mission">Autre mission ici (${l.length - 1})</button>` : ''}<button class="b" data-a="mission" data-v="${m.id}">Choisir l’équipe</button></div>`;
 }
 function preparer(id) {
   const m = M.mission(e, id); if (!m) return fermer();
   missionVue = id; equipe = equipe.filter((i) => e.heros.some((h) => h.id === i && !M.blesse(h)));
   const non = M.empechement(e, m, equipe);
-  let avis = '';
+  let avis = '<b class="petit">Choisis qui part pour connaître les chances.</b>';
   if (equipe.length) {
     const s = M.estimer(e, m, equipe, consigne), ch = s.succes > 0.9 ? ['Très bonnes chances', 'vert'] : s.succes > 0.65 ? ['Bonnes chances', 'vert'] : s.succes > 0.35 ? ['Issue incertaine', 'dore'] : s.succes > 0.1 ? ['Peu de chances', 'rouge'] : ['Quasi impossible', 'rouge'];
     const mo = !m.mortel ? 'Personne ne peut y mourir.' : s.mort < 0.02 ? 'Risque de mort très faible.' : s.mort < 0.15 ? 'Quelqu’un pourrait ne pas revenir.' : s.mort < 0.5 ? 'Fort risque de mort définitive.' : 'C’est une mort presque certaine.';
-    avis = `<div class="c"><b class="${ch[1]}">${ch[0]}</b><div class="${s.mort >= 0.02 ? 'rouge' : 'petit'}">${mo}</div></div>`;
+    avis = `<b class="${ch[1]}">${ch[0]}</b><div class="${s.mort >= 0.02 ? 'rouge' : 'petit'}">${mo}</div>`;
   }
   const peur = m.salles.flat().some((k) => MONSTRES[k].peur) || m.sombre;
-  ouvrir(`<h2>${esc(m.nom)}</h2><p class="petit" style="margin:0 0 8px">${esc(m.texte)}</p><div class="rang" style="margin:0">${[...new Set(m.salles.flat())].map((k) => `<span class="et centre">${im(D.imageMonstre(k), 48)}${MONSTRES[k].nom}</span>`).join('')}</div>${m.tresor ? `<h3>Peut rapporter</h3><div class="rang" style="margin:0">${butin(m)}</div>` : ''}${peur ? '<p class="petit rouge" style="margin:8px 0 0">Un lieu ou des monstres qui font peur : une chope ou un festin aiderait.</p>' : ''}
-  <h3>Qui part ? <span class="petit">${M.tailleEquipe(e)} au maximum</span></h3>${e.heros.length ? `<div class="grille deux">${e.heros.map((h) => `<button class="choix" data-a="membre" data-v="${h.id}" aria-pressed="${equipe.includes(h.id)}" ${M.blesse(h) ? 'disabled' : ''}>${im(D.imageHeros(h), 60, 64)}<b>${esc(h.nom)}</b>niveau ${h.niv}, ${h.pv}/${M.pvMax(h)} vie${h.mentor && trouver(h.mentor) ? `<br>élève de ${esc(trouver(h.mentor).nom)}` : ''}${M.blesse(h) ? `<br><span class="rouge">${acc(h, 'Trop blessé', 'Trop blessée')}</span>` : h.arme ? '' : '<br><span class="rouge">Sans arme</span>'}</button>`).join('')}</div>` : '<p class="vide">Recrute d’abord quelqu’un à la taverne.</p>'}
-  <h3>Consigne</h3><div class="grille">${Object.entries(CONSIGNES).map(([k, x]) => `<button class="choix" data-a="consigne" data-v="${k}" aria-pressed="${consigne === k}"><b>${x.nom}</b></button>`).join('')}</div><p class="petit centre" style="margin:6px 0 10px">${CONSIGNES[consigne].effet}.</p>
-  ${avis}<button class="b large" data-a="partir" ${non ? 'disabled' : ''}>${non || 'Partir en expédition'}</button>`);
+  ouvrir(`<h2>${esc(m.nom)}</h2><div class="rang" style="margin:0">${[...new Set(m.salles.flat())].map((k) => `<span class="et">${im(D.imageMonstre(k), 26)} ${MONSTRES[k].nom}</span>`).join('')}</div>${peur ? '<p class="petit rouge" style="margin:5px 0 0">Il y a de quoi avoir peur : une chope ou un festin aiderait.</p>' : ''}
+  <h3>Qui part ? <span class="petit">${M.tailleEquipe(e)} au maximum</span></h3>${e.heros.length ? enPages('membres', e.heros.map((h) => `<button class="choix" data-a="membre" data-v="${h.id}" aria-pressed="${equipe.includes(h.id)}" ${M.blesse(h) ? 'disabled' : ''}>${im(D.imageHeros(h), 48, 51)}<b class="coupe">${esc(h.nom)}</b><span class="petit">niv. ${h.niv}, ${h.pv}/${M.pvMax(h)} vie</span>${h.mentor && trouver(h.mentor) ? `<span class="petit coupe">élève de ${esc(trouver(h.mentor).nom)}</span>` : ''}${M.blesse(h) ? `<br><span class="rouge">${blessure(h)}</span>` : h.arme ? '' : '<br><span class="rouge">Sans arme</span>'}</button>`), 'grille') : '<p class="vide">Recrute d’abord quelqu’un à la taverne.</p>'}
+  <div class="grille" style="margin-top:9px">${Object.entries(CONSIGNES).map(([k, x]) => `<button class="choix prix" data-a="consigne" data-v="${k}" aria-pressed="${consigne === k}"><b>${x.nom}</b></button>`).join('')}</div><p class="petit centre" style="margin:4px 0 6px">${CONSIGNES[consigne].effet}.</p>
+  <div class="c avis">${avis}</div><div class="rang" style="margin:0"><button class="b s" data-a="fermer">Retour</button><button class="b" data-a="partir" ${non ? 'disabled' : ''}>${non || 'Partir en expédition'}</button></div>`, false); $('#voile').dataset.fermable = 1;
 }
 async function expedition() {
   if (occupe) return; occupe = true; fermer(); sauver();
   await jouerExpedition($('#plein'), e, sauver);
-  const b = M.terminer(e); parole = null; sauver(); occupe = false; bilan(b); lieu = 'forge'; rendre(); $('#panneau').scrollTop = 0;
+  const b = M.terminer(e); parole = null; sauver(); occupe = false; lieu = 'forge'; onglets.forge = 'forger'; lieuVu = null; rendre(); bilan(b);
 }
 function bilan(b) {
   const T = { victoire: 'Mission réussie', retraite: 'Repli', echec: 'Repoussés', aneanti: 'Personne n’est revenu' };
   if (b.niveaux.length) Son.jouer('niveau');
-  ouvrir(`<h2>${T[b.fin]}</h2><p class="petit" style="margin:0 0 10px">${esc(b.mission)}</p>
+  ouvrir(`<h2>${T[b.fin]}</h2><p class="petit" style="margin:0 0 10px">${esc(b.mission)}</p><div class="pages" data-cle="bilan"><div class="page">
   ${b.morts.map((n) => `<div class="c rouge"><b>${esc(n)} est mort au combat.</b><div class="petit">Son livre repose désormais dans la crypte.</div></div>`.replace(' est mort au combat', e.morts.find((h) => h.nom === n)?.f ? ' est morte au combat' : ' est mort au combat')).join('')}
-  ${b.fin === 'victoire' ? `<div class="c">+${b.or} or${b.fer ? `, +${b.fer} fer` : ''}${b.acier ? `, +${b.acier} acier` : ''}, +${b.rep} réputation</div>` : ''}${b.tresors?.length ? `<div class="c dore"><b>Trésors rapportés</b><div class="rang" style="margin-top:7px">${b.tresors.map(([k, n]) => `<span class="et">${im(D.imageTresor(k), 34)} ${TRESORS[k].nom} ×${n}</span>`).join('')}</div></div>` : ''}
+  ${b.fin === 'victoire' ? `<div class="c">+${b.or} or${b.fer ? `, +${b.fer} fer` : ''}${b.acier ? `, +${b.acier} acier` : ''}, +${b.rep} réputation${b.chefs ? `<div class="petit dore">Prime : ${b.chefs > 1 ? `${b.chefs} ennemis redoutables abattus` : 'un ennemi redoutable abattu'}</div>` : ''}</div>` : ''}${b.tresors?.length ? `<div class="c dore"><b>Trésors rapportés</b><div class="rang" style="margin-top:7px">${b.tresors.map(([k, n]) => `<span class="et">${im(D.imageTresor(k), 34)} ${TRESORS[k].nom} ×${n}</span>`).join('')}</div></div>` : ''}
   ${b.unique ? `<div class="c dore"><b>${MONSTRES[b.unique].nom} est vaincu !</b><div class="petit">${{ grumbar: 'Et sous son trône, l’enclume de ton grand-père. Chapitre 2 : tu sais maintenant forger l’acier, et trois héros peuvent partir ensemble.', croc: 'Son crâne orne la cheminée de la taverne. Avec son cuir, tu peux forger des armures. Et le chemin de la mine est libre.', soie: 'Les toiles du marais tombent une à une. On peut de nouveau atteindre le vieux pont, où Gorm attend.', gorm: 'Le pont est libre, et ton nom voyage vers le Nord avec les marchands. Fin du deuxième chapitre. Mais au-dessus des crêtes, une ombre ailée s’est réveillée.', dragon: 'Cendrefeu ne brûlera plus rien. Ses écailles feront les plus belles pièces de ta vie.' }[b.unique]}</div></div>` : ''}
   ${b.niveaux.map(([n, v]) => `<div class="c vert"><b>${esc(n)} passe au niveau ${v} !</b>${v === 3 || v === 5 ? '<div class="petit">Un talent l’attend à la taverne.</div>' : v === 4 ? '<div class="petit">Peut maintenant prendre un élève.</div>' : ''}</div>`).join('')}
   ${b.lignes.map((n) => `<p class="dit">${esc(n)}</p>`).join('')}
   ${b.retrouve.map((n) => `<div class="c dore"><b>${esc(n)}</b> revient à la forge.</div>`).join('')}
-  ${b.conseil ? `<p class="dit">${esc(b.conseil)}</p>` : ''}<button class="b large" data-a="matin">Jour ${e.jour}, rallumer le feu</button>`, false);
+  ${b.conseil ? `<p class="dit">${esc(b.conseil)}</p>` : ''}</div></div><button class="b large" data-a="matin">Jour ${e.jour}, rallumer le feu</button>`, false);
 }
 
 // --- Accueil et réglages ---
@@ -290,53 +365,59 @@ function lettre() {
   ouvrir(`<h2>Une lettre, posée sur l’enclume</h2><p class="dit">« Mon petit,<br>Grumbar et ses gobelins ont pris ma première enclume, et mes jambes ne me porteront plus jusqu’à la mine. Il reste ici un marteau, un peu de fer et une braise qui refuse de mourir.<br><br>Souffle dessus. Forge honnêtement. Et souviens-toi : une épée n’est rien sans la main qui la porte. »</p><p class="petit">Forge de jour, vends l’après-midi, puis choisis le soir qui partira en mission. Chaque pièce peut te rendre riche, ou ramener quelqu’un vivant.</p><button class="b large" data-a="fermer">Rallumer la forge</button>`, false);
 }
 function menu() {
-  ouvrir(`<h2>Réglages</h2><label>Bruitages<input type="range" min="0" max="1" step="0.05" id="v-sons" value="${reglages.sons}"></label><label>Musique<input type="range" min="0" max="1" step="0.05" id="v-musique" value="${reglages.musique}"></label>
-  <div class="c petit">${e.stats.forgees} pièces forgées, ${e.stats.ventes} vendues pour ${e.stats.or} or, ${e.stats.missions} expéditions.</div>
-  <p class="petit"><b>Installer le jeu.</b> iPhone : dans Safari, Partager puis « Sur l’écran d’accueil ». Android : menu du navigateur puis « Installer l’application ».</p>
-  <h3>Emporter ma partie</h3><p class="petit">La partie reste sur cet appareil. Pour la déplacer, copie ce code et colle-le sur l’autre.</p><textarea id="code" rows="3" autocomplete="off" spellcheck="false"></textarea><div class="rang"><button class="b s p" data-a="exporter">Copier ma partie</button><button class="b s p" data-a="importer">Charger ce code</button></div><button class="b s large" data-a="accueil">Retour au titre</button>`);
+  const page = {
+    son: () => `<label>Bruitages<input type="range" min="0" max="1" step="0.05" id="v-sons" value="${reglages.sons}"></label><label>Musique<input type="range" min="0" max="1" step="0.05" id="v-musique" value="${reglages.musique}"></label><div class="c petit" style="margin-top:9px">${e.stats.forgees} pièces forgées, ${e.stats.ventes} vendues pour ${e.stats.or} or, ${e.stats.missions} expéditions.</div>`,
+    partie: () => '<p class="petit">La partie reste sur cet appareil. Pour la déplacer, copie ce code et colle-le sur l’autre.</p><textarea id="code" rows="3" autocomplete="off" spellcheck="false" aria-label="Code de la partie"></textarea><div class="rang"><button class="b s p" data-a="exporter">Copier ma partie</button><button class="b s p" data-a="importer">Charger ce code</button></div>',
+    installer: () => '<p><b>iPhone :</b> dans Safari, Partager puis « Sur l’écran d’accueil ».</p><p><b>Android :</b> menu du navigateur puis « Installer l’application ».</p>',
+  }[vues.menu]();
+  ouvrir(`<h2>Réglages</h2>${ongletsVue('menu', [['son', 'Son'], ['partie', 'Ma partie'], ['installer', 'Installer']])}${page}<button class="b s large pied" data-a="accueil">Retour au titre</button><button class="b s large" data-a="fermer">Fermer</button>`, false, `menu:${vues.menu}`); $('#voile').dataset.fermable = 1;
 }
 function demander(texte, oui, action, v = '') { ouvrir(`<h2>${texte}</h2><button class="b danger large" data-a="${action}" data-v="${v}">${oui}</button><button class="b s large" data-a="fermer">Annuler</button>`, false); }
 
 // --- Les actions ---
 const piece = (v) => M.pieceDe(e, Number(v));
 const fait = (r, ok, son = 'touche') => { if (r) { bulle(r); Son.jouer('non'); return false; } if (ok) bulle(ok); Son.jouer(son); sauver(); rendre(); return true; };
-function poser(v, f, ok, son) { const [i, k] = v.split(':'), p = piece(i), y = $('#fenetre').scrollTop; p.nom = $('#nom-piece').value.trim(); fait(f(e, p, k), ok, son); finition(p); $('#fenetre').scrollTop = y; }
+function poser(v, f, ok, son) { const [i, k] = v.split(':'), p = piece(i); lireNomPiece(p); fait(f(e, p, k), ok, son); finition(p); }
+function lireNomPiece(p) { if ($('#nom-piece')) p.nom = $('#nom-piece').value.trim(); }
 function lireNomHeros(h) { const n = $('#nom-heros')?.value.trim(); if (n) h.nom = n; if ($('#devise')) h.devise = $('#devise').value.trim(); }
 const ACTIONS = {
-  fermer, aller: (v) => { lieu = v; $('#panneau').scrollTop = 0; rendre(); $('#panneau').scrollTop = 0; }, reglages: menu, accueil: () => { fermer(); accueil(); },
-  type: (v) => { choixForge.type = v; rendre(); }, style: (v) => { choixForge.style = v; rendre(); }, metal: (v) => { choixForge.metal = v; rendre(); }, forger,
+  fermer, aller: (v) => { const [l, o] = v.split(':'); if (l !== lieu) lieuVu = null; else if (!o && ONGLETS[l].length) onglets[l] = ONGLETS[l][0][0]; lieu = l; if (o) onglets[l] = o; rendre(); }, reglages: menu, accueil: () => { fermer(); accueil(); },
+  onglet: (v) => { onglets[lieu] = v; rendre(); }, etape: (v) => { etape = v; rendre(); }, filtre: (v) => { filtre = v; rendre(); }, nouvelles, page: (v, b) => { const z = b.parentElement.previousElementSibling; z.scrollTo({ left: (Math.round(z.scrollLeft / z.clientWidth) + Number(v)) * z.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); },
+  vue: (v) => { const [k, o, i] = v.split(':'); if (k === 'finition') lireNomPiece(piece(i)); if (k === 'look') { lireNomHeros(trouver(Number(i))); sauver(); } vues[k] = o; ({ finition: () => finition(piece(i)), piece: () => fichePiece(piece(i)), heros: () => ficheHeros(trouver(Number(i))), look: () => apparence(trouver(Number(i))), menu, bestiaire })[k](); },
+  lieu: (v) => { lieuVu = v && v !== lieuVu ? v : null; choixLieu = 0; rendre(); }, 'autre-mission': () => { choixLieu = (choixLieu + 1) % missionsDe(lieuVu).length; rendre(); }, 'choisir-livraison': livraison,
+  type: (v) => { choixForge.type = v; etape = 'metal'; rendre(); }, style: (v) => { choixForge.style = v; rendre(); }, metal: (v) => { choixForge.metal = v; etape = 'style'; rendre(); }, forger,
   embaucher: () => fait(M.embaucher(e), 'Bienvenue à la forge !', 'gagne'), modele: (v) => { const [i, t, x] = v.split(':'); fait(M.confier(e, Number(i), t || null, x)); },
-  commande: (v) => { M.accepterCommande(e, Number(v)); fait(null, 'Commande acceptée.', 'or'); }, 'commande-non': (v) => { M.refuserCommande(e, Number(v)); fait(null); }, livrer: (v) => { const [c, p] = v.split(':').map(Number), r = M.livrer(e, c, p); if (r) fait(null, r.prix ? `Commande honorée : ${r.prix} or !` : `Encore ${r.reste} à livrer.`, r.prix ? 'gagne' : 'or'); },
-  guilde, banniere: (v) => { const [k, i] = v.split(':'); e.guilde.nom = $('#nom-guilde').value.trim() || e.guilde.nom; e.guilde[k] = Number(i); const y = $('#fenetre').scrollTop; sauver(); guilde(); $('#fenetre').scrollTop = y; rendre(); }, 'guilde-finie': () => { e.guilde.nom = $('#nom-guilde').value.trim() || e.guilde.nom; fermer(); fait(null, null, 'gagne'); },
+  commande: (v) => { M.accepterCommande(e, Number(v)); fait(null, 'Commande acceptée.', 'or'); }, 'commande-non': (v) => { M.refuserCommande(e, Number(v)); fait(null); }, livrer: (v) => { const [c, p] = v.split(':').map(Number), r = M.livrer(e, c, p); if (r) fait(null, r.prix ? `Commande honorée : ${r.prix} or !` : `Encore ${r.reste} à livrer.`, r.prix ? 'gagne' : 'or'); livraison(c); },
+  guilde, banniere: (v) => { const [k, i] = v.split(':'); e.guilde.nom = $('#nom-guilde').value.trim() || e.guilde.nom; e.guilde[k] = Number(i); sauver(); guilde(); rendre(); }, 'guilde-finie': () => { e.guilde.nom = $('#nom-guilde').value.trim() || e.guilde.nom; fermer(); fait(null, null, 'gagne'); },
   eleve: (v) => { const [m, x] = v.split(':').map(Number); if (fait(M.prendreEleve(e, m, x), 'Un nouvel apprentissage commence.', 'niveau')) ficheHeros(trouver(m)); },
-  orner: (v) => { const [i, k, n] = v.split(':'), p = piece(i), y = $('#fenetre').scrollTop; p.nom = $('#nom-piece').value.trim(); M.orner(e, p, k, Number(n)); const d = jumelle && piece(jumelle); if (d) for (const q of ['pommeau', 'forme', 'garniture', 'monture', 'teinte']) d[q] = p[q]; sauver(); finition(p); $('#fenetre').scrollTop = y; rendre(); },
+  orner: (v) => { const [i, k, n] = v.split(':'), p = piece(i); lireNomPiece(p); M.orner(e, p, k, Number(n)); const d = jumelle && piece(jumelle); if (d) for (const q of ['pommeau', 'forme', 'garniture', 'monture', 'teinte']) d[q] = p[q]; sauver(); finition(p); rendre(); },
   enchanter: (v) => poser(v, M.enchanter, 'La rune s’éveille !', 'niveau'), sertir: (v) => poser(v, M.sertir, null, 'marteau'),
   idee: (v) => { const l = NOMS_PIECES[piece(v).type === 'bouclier' ? 'm' : 'f'].filter((n) => n !== $('#nom-piece').value); $('#nom-piece').value = l[Math.floor(Math.random() * l.length)]; },
   forgeron: () => { e.forgeron.actif = !e.forgeron.actif; fait(null); }, 'embaucher-forgeron': () => fait(M.embaucherForgeron(e), 'La seconde enclume est prise !', 'gagne'),
   'fermer-boutique': () => { M.fermerBoutique(e); parole = null; fait(null); },
-  finir: (v) => { jumelle = null; piece(v).nom = $('#nom-piece').value.trim(); sauver(); fermer(); rendre(); },
-  piece: (v) => fichePiece(piece(v)), renommer: (v) => { jumelle = null; finition(piece(v)); },
+  finir: (v) => { jumelle = derniereForge = null; lireNomPiece(piece(v)); sauver(); fermer(); rendre(); },
+  piece: (v) => { vues.piece = 'details'; fichePiece(piece(v)); }, renommer: (v) => { jumelle = derniereForge = null; vues.finition = 'forme'; finition(piece(v)); },
   reparer: (v) => { if (fait(M.reparer(e, Number(v)), 'Comme neuf !', 'marteau')) fichePiece(piece(v)); },
   garde: (v) => { const p = piece(v); p.garde = !p.garde; sauver(); rendre(); fichePiece(p); },
   refondre: (v) => demander(`Refondre ${esc(M.nomPiece(piece(v)))} ?`, 'Oui, la jeter au feu', 'refondre-oui', v),
   'refondre-oui': (v) => { if (fait(M.refondre(e, Number(v)), 'Refondu.', 'feu')) fermer(); },
   outil: (v) => fait(M.ameliorer(e, v), `${OUTILS[v].nom} amélioré${v === 'enclume' || v === 'reserve' ? 'e' : ''} !`, 'marteau'), acheter: (v) => fait(M.acheter(e, v), null, 'or'),
-  ouvrir: () => { M.ouvrir(e); parole = null; marchandise = null; fait(null, AFFLUENCES[e.affluence].constat, 'or'); }, marchandise: (v) => { marchandise = Number(v); rendre(); $('#panneau').scrollTop = 0; },
+  ouvrir: () => { M.ouvrir(e); parole = null; marchandise = null; fait(null, AFFLUENCES[e.affluence].constat, 'or'); }, marchandise: (v) => { marchandise = Number(v) === marchandise ? null : Number(v); rendre(); },
   proposer: (v) => vente(M.proposer(e, marchandise, v)), accepter: () => vente(M.accepterContre(e)), refuser: () => { e.clients[0].contre = null; e.clients[0].patience--; if (e.clients[0].patience <= 0) { M.renvoyer(e); parole = null; bulle('Tant pis, le client s’en va.'); } else parole = 'Alors montrez-moi autre chose.'; sauver(); rendre(); },
   renvoyer: () => { M.renvoyer(e); parole = null; marchandise = null; sauver(); rendre(); },
-  recruter: (v) => { if (fait(M.recruter(e, Number(v)), null, 'gagne')) apparence(trouver(Number(v))); }, heros: (v) => ficheHeros(trouver(Number(v))), apparence: (v) => apparence(trouver(Number(v))),
-  look: (v) => { const [i, k, n] = v.split(':'), h = trouver(Number(i)); lireNomHeros(h); if (k === 'f') h.f = n === '1'; else h.app[k] = Number(n); const y = $('#fenetre').scrollTop; sauver(); apparence(h); $('#fenetre').scrollTop = y; rendre(); },
+  recruter: (v) => { if (fait(M.recruter(e, Number(v)), null, 'gagne')) { vues.look = 'nom'; onglets.taverne = 'guilde'; rendre(); apparence(trouver(Number(v))); } }, heros: (v) => { const h = trouver(Number(v)); if (h.choixPassif) vues.heros = 'talents'; ficheHeros(h); }, apparence: (v) => { vues.look = 'nom'; apparence(trouver(Number(v))); },
+  look: (v) => { const [i, k, n] = v.split(':'), h = trouver(Number(i)); lireNomHeros(h); if (k === 'f') h.f = n === '1'; else h.app[k] = Number(n); sauver(); apparence(h); rendre(); },
   'look-fini': (v) => { const h = trouver(Number(v)); lireNomHeros(h); sauver(); rendre(); ficheHeros(h); },
   equiper: (v) => { const [i, q] = v.split(':'); choixPiece(trouver(Number(i)), q); }, donner: (v) => { const [i, q, p] = v.split(':'); if (fait(M.equiper(e, Number(i), q, Number(p)), null, 'marteau')) ficheHeros(trouver(Number(i))); },
   passif: (v) => { const [i, k] = v.split(':'); M.choisirPassif(e, Number(i), k); fait(null, `${PASSIFS[k].nom} !`, 'niveau'); ficheHeros(trouver(Number(i))); },
   servir: (v) => { const [k, i] = v.split(':'); if (fait(M.servir(e, k, Number(i)), k === 'festin' ? 'La taverne chante jusqu’à minuit !' : k === 'repas' ? 'Rien de tel qu’un bon ragoût.' : 'À la bravoure !', 'soin') && k !== 'festin') ficheHeros(trouver(Number(i))); },
   crypte, bestiaire, epitaphe: (v) => { trouver(Number(v)).epitaphe = $('#epitaphe').value.trim(); fait(null, 'C’est gravé.', 'marteau'); }, bougie: (v) => { const h = trouver(Number(v)); h.epitaphe = $('#epitaphe').value.trim(); h.bougie = e.jour; fait(null, 'Une petite flamme veille.', 'soin'); ficheHeros(h); },
-  mission: preparer, membre: (v) => { const i = Number(v); equipe = equipe.includes(i) ? equipe.filter((x) => x !== i) : [...equipe, i].slice(-M.tailleEquipe(e)); const y = $('#fenetre').scrollTop; preparer(missionVue); $('#fenetre').scrollTop = y; }, consigne: (v) => { consigne = v; const y = $('#fenetre').scrollTop; preparer(missionVue); $('#fenetre').scrollTop = y; },
+  mission: preparer, membre: (v) => { const i = Number(v); equipe = equipe.includes(i) ? equipe.filter((x) => x !== i) : [...equipe, i].slice(-M.tailleEquipe(e)); preparer(missionVue); }, consigne: (v) => { consigne = v; preparer(missionVue); },
   partir: () => { const r = M.partir(e, missionVue, equipe, consigne); if (r) return bulle(r); Son.jouer('cor'); expedition(); },
   dormir: () => (e.ouverte && !e.clients.length ? ACTIONS['dormir-oui']() : demander('Des clients pourraient encore acheter. Finir la journée ?', 'Oui, dormir', 'dormir-oui')),
-  'dormir-oui': () => { M.passerNuit(e); parole = null; fermer(); lieu = 'forge'; fait(null, `Jour ${e.jour}. La nuit a été calme.`); $('#panneau').scrollTop = 0; }, matin: () => { e.bilan = null; sauver(); fermer(); rendre(); },
+  'dormir-oui': () => { M.passerNuit(e); parole = null; fermer(); lieu = 'forge'; onglets.forge = 'forger'; lieuVu = null; fait(null, `Jour ${e.jour}. La nuit a été calme.`); nouvelles(); }, matin: () => { e.bilan = null; sauver(); fermer(); rendre(); nouvelles(); },
   continuer: () => { e = lire(CLE); if (e.version < 2) ecrire(`${CLE}:avant-lot-2`, e); M.migrer(e); sauver(); entrer(); }, nouvelle: () => (lire(CLE) ? demander('Effacer la partie en cours et recommencer ?', 'Oui, tout recommencer', 'nouvelle-oui') : ACTIONS['nouvelle-oui']()),
-  'nouvelle-oui': () => { fermer(); e = M.nouvellePartie(Math.floor(Math.random() * 2 ** 31)); lieu = 'forge'; equipe = []; parole = null; sauver(); entrer(); lettre(); },
+  'nouvelle-oui': () => { fermer(); e = M.nouvellePartie(Math.floor(Math.random() * 2 ** 31)); lieu = 'forge'; onglets.forge = 'forger'; etape = 'type'; lieuVu = null; equipe = []; parole = null; sauver(); entrer(); lettre(); },
   exporter: async () => { const t = btoa(unescape(encodeURIComponent(JSON.stringify(e)))); $('#code').value = t; $('#code').select(); try { await navigator.clipboard.writeText(t); bulle('Partie copiée.'); } catch { bulle('Copie le texte sélectionné.'); } },
   importer: () => { try { const x = JSON.parse(decodeURIComponent(escape(atob($('#code').value.trim())))); if (!M.verifierPartie(x)) throw 0; e = M.migrer(x); sauver(); fermer(); entrer(); bulle('Partie chargée.'); } catch { bulle('Ce code n’est pas valable.'); } },
 };
@@ -347,9 +428,16 @@ function entrer() {
 document.addEventListener('click', (ev) => {
   if (ev.target.id === 'voile' && ev.target.dataset.fermable) return fermer();
   const b = ev.target.closest('[data-a]'); if (!b || b.disabled) return;
-  Son.reveiller(); ACTIONS[b.dataset.a]?.(b.dataset.v);
+  Son.reveiller(); ACTIONS[b.dataset.a]?.(b.dataset.v, b);
 });
 document.addEventListener('pointerdown', () => Son.reveiller());
+document.addEventListener('scroll', (ev) => { if (ev.target.classList?.contains('pages')) numeroter(ev.target); }, true);
+$('#scene').addEventListener('click', () => { if (lieu === 'missions' && lieuVu) ACTIONS.lieu(''); });
+// Glisser sur une fiche de héros : passer au suivant (sauf là où glisser fait déjà autre chose).
+let doigt = null;
+$('#fenetre').addEventListener('touchstart', (ev) => { doigt = ev.touches.length === 1 && cleFenetre.startsWith('heros:') && !ev.target.closest('.pages,textarea,input') ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive: true });
+$('#fenetre').addEventListener('touchend', (ev) => { if (!doigt) return; const x = ev.changedTouches[0].clientX - doigt[0], y = ev.changedTouches[0].clientY - doigt[1]; doigt = null; if (Math.abs(x) > 60 && Math.abs(y) < 45) $('#fenetre').querySelectorAll('.fleche')[x < 0 ? 1 : 0]?.click(); }, { passive: true });
+let minTaille; addEventListener('resize', () => { clearTimeout(minTaille); minTaille = setTimeout(() => { if (enJeu && document.activeElement?.tagName !== 'INPUT') rendre(); }, 120); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && $('#voile').dataset.fermable) fermer(); });
 document.addEventListener('input', (ev) => { const k = { 'v-sons': 'sons', 'v-musique': 'musique' }[ev.target.id]; if (k) { reglages[k] = Number(ev.target.value); Son.regler(reglages); ecrire(`${CLE}:reglages`, reglages); } });
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('#plein')) ev.preventDefault(); });
@@ -362,11 +450,11 @@ function animer(ms) {
   derniere = ms;
   const r = scene.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), l = Math.round(r.width * d), h = Math.round(r.height * d);
   if (scene.width !== l || scene.height !== h) { scene.width = l; scene.height = h; }
-  const carte = lieu === 'missions', s = carte ? Math.min(l / 360, h / 215) : l / 360, larg = l / s, H = Math.max(250, h / s); // sur un petit écran, on coupe le plafond
+  const { s, H, dx, dy } = cadrage(l, h);
   cs.setTransform(1, 0, 0, 1, 0, 0); cs.fillStyle = '#1d1213'; cs.fillRect(0, 0, l, h);
-  cs.setTransform(s, 0, 0, s, (larg - 360) / 2 * s, carte ? 0 : h - H * s);
+  cs.setTransform(s, 0, 0, s, dx, dy);
   cs.save(); cs.beginPath(); cs.rect(0, 0, 360, H); cs.clip();
-  D[{ forge: 'decorForge', boutique: 'decorBoutique', taverne: 'decorTaverne', missions: 'decorCarte' }[lieu]](cs, carte ? h / s : H, ms / 1000, e); cs.restore();
+  D[{ forge: 'decorForge', boutique: 'decorBoutique', taverne: 'decorTaverne', missions: 'decorCarte' }[lieu]](cs, H, ms / 1000, e, lieuVu); cs.restore();
   const k = $('#apercu'), p = k && M.pieceDe(e, Number(k.dataset.id));
   if (p) { const q = k.getContext('2d'), arme = OBJETS[p.type].emplacement === 'arme'; q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 396, 396); D.dessinerPiece(q, p, p.type === 'hache' ? 172 : 198, arme ? 204 : 200, arme ? 3.2 : 3.6, p.type === 'epee' ? 0.6 : p.type === 'hache' ? 0.25 : 0); }
 }

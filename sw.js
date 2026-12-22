@@ -1,5 +1,5 @@
 // La Dernière Braise : jouable hors ligne. Réseau d'abord (pour avoir les mises à jour), cache sinon.
-const CACHE = 'la-derniere-braise-3';
+const CACHE = 'la-derniere-braise-4';
 const FICHIERS = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'js/jeu.js', 'js/moteur.js', 'js/donnees.js', 'js/dessin.js', 'js/son.js', 'js/forge.js', 'js/combat.js'];
 

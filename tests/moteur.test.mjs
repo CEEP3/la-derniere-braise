@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/moteur.js';
-import { MISSIONS, MONSTRES } from '../js/donnees.js';
+import { MISSIONS, MONSTRES, DIFFICULTE } from '../js/donnees.js';
 import { jouer } from './joueur-robot.mjs';
 
 function guilde(niv = 1, score = 0.5, n = 1) {
@@ -20,9 +20,11 @@ test('même graine, même partie', () => {
   const a = jouer({ graine: 9, jours: 8 }).e, b = jouer({ graine: 9, jours: 8 }).e;
   assert.deepEqual(a, b);
 });
-test('une réussite donne le niveau 2, et les livres se remplissent', () => {
+test('deux réussites donnent le niveau 2, et les livres se remplissent', () => {
   const { e, ids } = guilde(1, 0.95); assert.equal(M.partir(e, 'lisiere', ids, 'equilibre'), null);
-  const b = finir(e); assert.equal(b.fin, 'victoire'); assert.equal(e.heros[0].niv, 2);
+  let b = finir(e); assert.equal(b.fin, 'victoire'); assert.equal(e.heros[0].niv, 1); e.heros[0].pv = M.pvMax(e.heros[0]);
+  M.partir(e, 'lisiere', ids, 'equilibre'); b = finir(e); assert.equal(b.fin, 'victoire'); assert.equal(e.heros[0].niv, 2);
+  e.heros[0].pv = M.pvMax(e.heros[0]); M.partir(e, 'lisiere', ids, 'equilibre'); finir(e); assert.equal(e.heros[0].xp, 2, 'la lisière n’apprend plus rien ensuite');
   const p = M.pieceDe(e, e.heros[0].arme); assert.equal(p.livre.porteurs[0].id, ids[0]); assert.ok(Object.keys(p.livre.tues).length);
 });
 test('la lisière ne tue jamais', () => {
@@ -68,10 +70,10 @@ test('jamais bloqué : fer offert et recrue gratuite', () => {
 test('la réserve ne déborde pas et rien ne devient négatif', () => {
   for (let g = 1; g <= 25; g++) jouer({ graine: g, jours: 30, surJour: (e) => { assert.ok(M.placesPrises(e) <= M.placesMax(e) + 4, `réserve ${M.placesPrises(e)}/${M.placesMax(e)}`); for (const k of ['or', 'fer', 'vivres', 'boissons', 'potions', 'rep']) assert.ok(e[k] >= 0 && Number.isInteger(e[k]), k); JSON.parse(JSON.stringify(e)); } });
 });
-test('équilibre : l’histoire est faisable, mais pas en deux jours', () => {
-  const r = Array.from({ length: 30 }, (_, i) => jouer({ graine: i + 100, adresse: 0.65, jours: 40 }).suivi);
-  const boss = r.map((x) => x.grumbar).filter(Boolean); assert.ok(boss.length >= 18, `${boss.length}/30`);
-  assert.ok(boss.reduce((a, b) => a + b, 0) / boss.length >= 9);
+test('équilibre : l’histoire est faisable, lente, et coûte des vies', () => {
+  const r = Array.from({ length: 24 }, (_, i) => jouer({ graine: i + 100, adresse: 0.7, audace: 2.5, jours: 45 }).suivi);
+  const boss = r.map((x) => x.grumbar).filter(Boolean), moy = (l) => l.reduce((a, b) => a + b, 0) / l.length;
+  assert.ok(boss.length >= 14, `Grumbar ${boss.length}/24`); assert.ok(moy(boss) >= 14, `jour ${moy(boss)}`); assert.ok(moy(r.map((x) => x.morts)) >= 3.5, `morts ${moy(r.map((x) => x.morts))}`);
 });
 test('toutes les missions utilisent des monstres connus', () => { for (const m of Object.values(MISSIONS)) for (const k of m.salles.flat()) assert.ok(MONSTRES[k]); });
 
@@ -89,7 +91,7 @@ test('mentor : double leçon, protection, talent transmis', () => {
   const { e } = guilde(1, 0.95, 2); const [m, x] = e.heros; m.niv = 4; m.xp = 7; m.pv = M.pvMax(m); m.passifs = ['rempart'];
   assert.equal(M.prendreEleve(e, m.id, x.id), null); assert.equal(M.elevesPossibles(e, m).length, 0);
   M.partir(e, 'lisiere', [m.id, x.id], 'equilibre'); assert.equal(finir(e).fin, 'victoire'); assert.equal(x.xp, 2);
-  x.pv = M.pvMax(x); m.pv = M.pvMax(m); M.partir(e, 'lisiere', [m.id, x.id], 'equilibre'); finir(e);
+  for (let i = 0; i < 2; i++) { x.repos = m.repos = 0; x.pv = M.pvMax(x); m.pv = M.pvMax(m); assert.equal(M.partir(e, 'route', [m.id, x.id], 'equilibre'), null); e.expedition.heros.forEach((u) => { u.pv = u.max = 999; }); finir(e); }
   assert.equal(x.niv, 3); assert.ok(x.choixPassif.includes('rempart')); assert.equal(m.eleve, null); assert.equal(x.mentor, null);
 });
 test('la mort du mentor laisse un serment', () => {
@@ -158,3 +160,18 @@ test('chaque rune aide au combat, sur une arme comme sur un bouclier', () => {
   for (const q of ['arme', 'bouclier']) { const nu = essai(null, q); for (const k of Object.keys(RUNES)) assert.ok(essai(k, q) > nu, `${k} sur ${q}`); }
 });
 test('les trésors annoncés existent', () => { const ok = { ...RARES, ...RUNES, ...GEMMES, gemme: 1 }; for (const m of Object.values(MISSIONS)) for (const [k] of m.tresor || []) assert.ok(ok[k], k); });
+
+// --- 0.4.0 ---
+test('un lieu trop visité se défend, puis se calme', () => {
+  const e = M.nouvellePartie(1); e.menaces = { route: [2, e.jour] }; const m = M.mission(e, 'route'); assert.equal(m.menace, 2); assert.ok(m.or[0] > MISSIONS.route.or[0]);
+  const pv = (n) => { const c = M.creerCombat(e, { ...m, menace: n, mortel: false }, [], 'equilibre', 5); M.avancer(c); return c.monstres[0].max; }; assert.ok(pv(2) > pv(0));
+  e.jour += DIFFICULTE.menace.repos; assert.equal(M.menace(e, 'route'), 1); e.jour += 9; assert.equal(M.menace(e, 'route'), 0);
+});
+test('une chute au combat demande du repos', () => {
+  const { e, ids } = guilde(3, 1, 2); M.partir(e, 'route', ids, 'equilibre'); const c = e.expedition; c.fin = 'victoire'; c.heros[0].chutes = 1; M.terminer(e);
+  const h = e.heros[0]; h.pv = M.pvMax(h); assert.ok(M.blesse(h)); assert.ok(!M.blesse(e.heros[1])); M.passerNuit(e); assert.ok(M.blesse(h)); M.passerNuit(e); h.pv = M.pvMax(h); assert.ok(!M.blesse(h));
+});
+test('ennemis redoutables : jamais à la lisière ni avec un boss, et ils paient', () => {
+  const { e, ids } = guilde(3, 1); const chefs = (k, salle) => { let n = 0; for (let g = 1; g <= 150; g++) { const c = M.creerCombat(e, M.mission(e, k), ids, 'equilibre', g * 7919); c.salle = salle - 1; M.avancer(c); n += c.monstres.some((m) => m.chef); } return n; };
+  assert.equal(chefs('lisiere', 0), 0); assert.equal(chefs('croc', 1), 0); const n = chefs('route', 0); assert.ok(n > 15 && n < 70, `${n}/150`);
+});
