@@ -25,7 +25,7 @@ export function foyer(niv = 0) { // le fourneau : un âtre de pierre et sa hotte
   for (let i = 0; i < 26; i++) { const r = maille(new T.DodecahedronGeometry(0.13 + alea(i) * 0.08, 0), i % 3 ? mat('#2a1a18') : lumineux(i % 2 ? '#ff6a1e' : '#ffb040', 1.3), (alea(i + 9) - 0.5) * 1.9, 1.05 + alea(i + 3) * 0.08, (alea(i + 5) - 0.4) * 1.1); r.castShadow = false; g.add(r); }
   for (let i = 0; i < niv; i++) g.add(maille(new T.TorusGeometry(0.2, 0.05, 5, 10), mat('#d6a13c', { metalness: 0.8, roughness: 0.3 }), -0.8 + i * 0.8, 2.36, 1.05)); return g;
 }
-const tapis = (n, x, z, r, s, y = 0.06, teinte = '#a85a4c') => souder(objet('meubles', n, x, y, z, r, s), { ombre: false, teinte });
+const tapis = (n, x, z, r, s, y = 0.06, teinte = '#8c5a5c') => souder(objet('meubles', n, x, y, z, r, s), { ombre: false, teinte });
 export function banniere(g, s = 1) { // la bannière de la guilde, avec son emblème
   const o = new T.Group(), k = document.createElement('canvas'); k.width = 128; k.height = 192; const c = k.getContext('2d'), co = COULEURS_GUILDE[g.couleur], t = new T.CanvasTexture(k); t.colorSpace = T.SRGBColorSpace; const peins = (im) => { c.fillStyle = co; c.fillRect(0, 0, 128, 192); c.strokeStyle = '#d6a13c'; c.lineWidth = 7; c.strokeRect(8, -10, 112, 196); if (im) c.drawImage(im, 22, 46, 84, 84); t.needsUpdate = true; }; peins(); const im = new Image(); im.onload = () => peins(im); im.src = imageEmbleme(g.embleme);
   const f = new T.Shape(); f.moveTo(-0.6, 0); f.lineTo(0.6, 0); f.lineTo(0.6, -1.7); f.lineTo(0, -2.05); f.lineTo(-0.6, -1.7); const a = new T.ShapeGeometry(f), p = a.attributes.position, u = a.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / 1.2 + 0.5, 1 + p.getY(i) / 2.05);
@@ -138,7 +138,7 @@ function carte() {
   const mer = maille(new T.CircleGeometry(60, 32), mat('#4f9bbd', { roughness: 0.35 }), 0, -0.32, 0, -Math.PI / 2); mer.castShadow = false; s.add(mer);
   const pts = mat('#fff0c8', { emissive: '#c88a3a', emissiveIntensity: 0.5 }), voies = variable(s), nuages = []; const volcan = halo('#ff5a20', 3.4, 0.7); volcan.position.set(sites.antre[0], 2.2, sites.antre[2] - 0.8); s.add(volcan);
   for (const [k, p] of Object.entries(sites)) if (k !== 'forge') { const n = new T.Group(); for (let i = 0; i < 4; i++) n.add(C(i % 2 ? 'cloud_small' : 'cloud_big', (alea(i + p[0]) - 0.5) * 2, 0.9 + alea(i) * 0.5, (alea(i + p[2]) - 0.5) * 1.7, i, 0.95 + alea(i + 4) * 0.5)); const o = souder(n, { ombre: false }); o.traverse((x) => { if (x.isMesh) { x.material = x.material.clone(); x.material.transparent = true; x.material.color.set('#ffffff'); x.material.emissive = new T.Color('#c8d4e0'); x.material.emissiveIntensity = 0.45; } }); o.position.set(p[0], 0, p[2]); o.k = k; o.op = -1; s.add(o); nuages.push(o); }
-  s.feux = []; s.vue = { p: [0, 12, 7.6], v: [-0.2, 0, -0.1], l: 18.4, h: 15.5, fov: 26 };
+  s.feux = []; s.vue = { p: [0, 12, 7.6], v: [-0.45, 0, -0.1], l: 18.8, h: 15.5, fov: 26 };
   s.maj = (e, dt) => {
     const vus = lieuxVus(e); for (const o of nuages) { const but = vus.includes(o.k) ? 0 : 0.94; o.op = o.op < 0 ? but : o.op + Math.sign(but - o.op) * Math.min(dt * 0.6, Math.abs(but - o.op)); o.visible = o.op > 0.02; o.position.x = surMaquette(o.k)[0] + Math.sin(s.t * 0.25 + o.position.z) * 0.18 + (but ? 0 : (0.94 - o.op) * 3); o.traverse((x) => { if (x.isMesh) x.material.opacity = o.op; }); }
     volcan.visible = vus.includes('antre'); volcan.material.opacity = 0.5 + Math.sin(s.t * 2) * 0.15;

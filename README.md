@@ -7,20 +7,21 @@ missions. La mort est définitive, et chaque arme comme chaque héros a un livre
 
 ## Une journée
 
-- **Forge** : épée, hache ou bouclier, trois styles, trois gestes (chauffer, marteler, tremper), cinq qualités.
+- **Forge** : épée, hache, bâton, bouclier ou armure, trois styles, trois gestes (chauffer, marteler, tremper), cinq qualités.
 - **Boutique** : réserve limitée, clients avec un budget et des goûts, trois prix, marchandage, rumeurs du lendemain.
 - **Taverne** : recruter, personnaliser, équiper ; repas, chope et festin ; crypte et bestiaire.
-- **Missions** : une expédition par nuit, danger annoncé, une seule intervention (retraite ou potion).
+- **Missions** : une expédition par nuit, danger annoncé, une intervention (retraite ou potion) et deux parchemins à tracer.
 
 Chaque lieu a ses onglets, et son décor se touche. Un écran ne montre qu'une chose à faire, sans défiler.
 
-Lots 1 et 2 (chapitres 1 et 2) : 4 objets, 2 métaux, apprentis, commandes, niveaux 1 à 5, mentors, 12 missions dont 5 boss.
+Lots 1 à 3 (chapitres 1 à 3) : 5 objets, 3 métaux, magie, apprentis, commandes, niveaux 1 à 5, mentors, boss.
 La suite est dans la proposition
 `propositions/2026-12-22-forge-et-guilde.md` du dépôt Studio.
 
 ## Technique
 
-HTML, CSS et JavaScript sans dépendance. Aucune image ni aucun son importés : tout est fait par le code.
+HTML, CSS et JavaScript, sans construction. La 3D utilise Three.js (MIT, `vendor/`) et des modèles libres CC0 de
+Kay Lousberg (KayKit) et de Quaternius : voir `modeles/LISEZMOI.md`. Sons, armes et effets sont faits par le code.
 
 | Fichier | Rôle |
 | --- | --- |
@@ -29,7 +30,12 @@ HTML, CSS et JavaScript sans dépendance. Aucune image ni aucun son importés : 
 | `js/jeu.js` | Écrans, commandes, sauvegarde (`localStorage`, clé `la-derniere-braise`). |
 | `js/forge.js` | Les gestes de la forge. |
 | `js/combat.js` | L'expédition à l'écran. |
-| `js/dessin.js`, `js/son.js` | Les dessins, les sons et la musique. |
+| `js/signe.js` | La reconnaissance du signe tracé au doigt. |
+| `js/monde.js` | Le moteur 3D : chargement, lumières, qualité adaptée au téléphone. |
+| `js/scenes3d.js`, `js/arenes3d.js`, `js/geste3d.js` | Les lieux, les combats et la forge en 3D. |
+| `js/gens3d.js`, `js/pieces3d.js`, `js/images.js` | Les personnages, les pièces forgées et leurs images. |
+| `js/dessin.js`, `js/son.js` | Les dessins de secours, les sons et la musique. |
+| `construire/` | Refaire Three.js et les modèles allégés (rarement utile). |
 
 ## Tests
 
@@ -39,8 +45,9 @@ npm run bilan    # tableau détaillé de l'équilibre
 ```
 
 `tests/ui/parcours.mjs` joue dans Chromium en taille téléphone (Playwright, jeu servi sur `ADRESSE`).
+`tests/ui/trois-d.mjs` fait de même avec la 3D (`SAUTE=1` sans la forge, `LONG=1` avec crypte et antre).
 `tests/ui/icones.mjs` refabrique les icônes ; `tests/ui/galerie.html` montre tous les dessins sur une page.
 
 ## Sur le serveur
 
-`Dockerfile`, `Caddyfile` et `compose.yml` (port 127.0.0.1:3020), adresse prévue `/la-derniere-braise/`.
+`Dockerfile`, `Caddyfile` et `compose.yml` (port 127.0.0.1:3020), adresse `/la-derniere-braise/`.

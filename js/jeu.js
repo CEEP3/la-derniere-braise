@@ -280,7 +280,7 @@ function ficheHeros(h) {
       ${L.armes.length ? `<h3>Pièces portées</h3><div class="rang">${L.armes.map((x) => { const p = M.pieceDe(e, x.id); return p ? `<button class="b s p" data-a="piece" data-v="${p.id}">${esc(M.nomPiece(p))}</button>` : `<span class="et">${esc(x.nom)}, plus en ta possession</span>`; }).join('')}</div>` : ''}`,
   }[vues.heros]();
   const fleche = (d, t, n) => (rang.length > 1 ? `<button class="fleche" data-a="heros" data-v="${rang[(i + d + rang.length) % rang.length].id}" aria-label="${n}">${t}</button>` : '');
-  ouvrir(`<div class="l tete">${fleche(-1, '‹', 'Héros précédent')}${im(V.imageEnPied(h, equipementDe(h), mort), 90, 90)}<div class="g"><h2>${esc(h.nom)}</h2>${h.titre ? `<div class="dore"><i>${esc(h.titre)}</i></div>` : ''}<div class="petit">${nomDe(METIERS[h.metier], h)}, niveau ${h.niv}<br>${M.nomNiveau(h)}</div>${h.devise ? `<div class="petit"><i>« ${esc(h.devise)} »</i></div>` : ''}<div>${etiquettes(h)}</div></div>${fleche(1, '›', 'Héros suivant')}</div>
+  ouvrir(`<div class="l tete">${fleche(-1, '‹', 'Héros précédent')}${im(V.imageEnPied(h, equipementDe(h), mort), 104, 104)}<div class="g"><h2>${esc(h.nom)}</h2>${h.titre ? `<div class="dore"><i>${esc(h.titre)}</i></div>` : ''}<div class="petit">${nomDe(METIERS[h.metier], h)}, niveau ${h.niv}<br>${M.nomNiveau(h)}</div>${h.devise ? `<div class="petit"><i>« ${esc(h.devise)} »</i></div>` : ''}<div>${etiquettes(h)}</div></div>${fleche(1, '›', 'Héros suivant')}</div>
   ${ongletsVue('heros', l, h.id, h.choixPassif || eleve ? ['talents'] : [])}${page}`, true, `heros:${h.id}:${vues.heros}`);
 }
 function vueMentor(h) {
@@ -464,18 +464,19 @@ document.addEventListener('input', (ev) => { const k = { 'v-sons': 'sons', 'v-mu
 document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('#plein')) ev.preventDefault(); });
 
 // --- Le décor du lieu, en haut de l'écran ---
-const scene = $('#scene'), cs = scene.getContext('2d'); let derniere = 0, dernier3d = 0;
+const scene = $('#scene'), cs = scene.getContext('2d'); let derniere = 0, dernier3d = 0, peint = '';
 // Les noms des lieux, posés sur la maquette.
 function etiquettesCarte(t) {
   const l = scene.clientWidth, places = [];
   for (const [k, n, , , , , p] of S3.zones('missions', $('#vue'), scene, e).sort((a, b) => (b[0] === lieuVu) - (a[0] === lieuVu))) {
-    const ici = k === lieuVu, boss = D.BOSS_LIEU[k], fini = boss && e.vaincus[boss], r = ici ? 9 + Math.sin(t * 5) * 1.5 : 7; cs.font = `700 ${ici ? 14 : 12.5}px Georgia,serif`; const w = cs.measureText(n).width + 12, x = Math.max(w / 2 + 3, Math.min(l - w / 2 - 3, p.x)); let y = p.y + 15; for (let i = 0; i < 4 && places.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 && Math.abs(b - y) < 18); i++) y += 9; places.push([x, y, w]);
+    const ici = k === lieuVu, boss = D.BOSS_LIEU[k], fini = boss && e.vaincus[boss], r = ici ? 9 + Math.sin(t * 5) * 1.5 : 7; cs.font = `700 ${(ici ? 14 : 12.5) * (l < 350 ? 0.86 : 1)}px Georgia,serif`; const w = cs.measureText(n).width + 12, x = Math.max(w / 2 + 3, Math.min(l - w / 2 - 3, p.x)); const gene = (y) => y < 4 || places.some(([a, b, c]) => Math.abs(a - x) < (c + w) / 2 && Math.abs(b - y) < 18), y = [15, -25, 22, -32, 29, -39, 36].map((d) => p.y + d).find((v) => !gene(v)) ?? p.y + 15; places.push([x, y, w]);
     cs.beginPath(); cs.arc(p.x, p.y, r, 0, 6.3); cs.fillStyle = fini ? '#7fae6a' : boss ? '#d8402a' : '#ffc04d'; cs.fill(); cs.lineWidth = 2.5; cs.strokeStyle = ici ? '#fff' : '#2a1510'; cs.stroke(); if (fini || boss) { cs.fillStyle = '#fff'; cs.font = '700 10px system-ui'; cs.textAlign = 'center'; cs.fillText(fini ? '✓' : '!', p.x, p.y + 3.6); }
-    cs.fillStyle = ici ? '#6d2f16' : 'rgba(30,16,12,.82)'; cs.beginPath(); cs.roundRect(x - w / 2, y - 4, w, 18, 6); cs.fill(); cs.font = `700 ${ici ? 14 : 12.5}px Georgia,serif`; cs.textAlign = 'center'; cs.fillStyle = '#f6e7c8'; cs.fillText(n, x, y + 9.5);
+    cs.fillStyle = ici ? '#6d2f16' : 'rgba(30,16,12,.82)'; cs.beginPath(); cs.roundRect(x - w / 2, y - 4, w, 18, 6); cs.fill(); cs.font = `700 ${(ici ? 14 : 12.5) * (l < 350 ? 0.86 : 1)}px Georgia,serif`; cs.textAlign = 'center'; cs.fillStyle = '#f6e7c8'; cs.fillText(n, x, y + 9.5);
   }
 }
 function animer(ms) {
   requestAnimationFrame(animer);
+  if (!$('#plein').hidden) peint = ''; // au retour de la forge ou d'un combat, le décor est à redessiner
   if (!enJeu || !e || document.hidden || !$('#plein').hidden || ms - derniere < 33) return;
   derniere = ms;
   const r = scene.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), l = Math.round(r.width * d), h = Math.round(r.height * d);
@@ -484,7 +485,8 @@ function animer(ms) {
   const k = $('#apercu'), p = k && M.pieceDe(e, Number(k.dataset.id));
   if (W.etat.pret) {
     if (p) V.tournerPiece(k, p, ms / 1000);
-    if (!$('#voile').hidden) return; // une fenêtre couvre le décor : on le laisse se reposer
+    if (!$('#voile').hidden && peint === lieu && $('#vue .gl')) return; // une fenêtre couvre le décor : on le laisse se reposer
+    peint = lieu;
     const dt = Math.min(0.08, (ms - (dernier3d || ms)) / 1000); dernier3d = ms; cs.setTransform(d, 0, 0, d, 0, 0); cs.clearRect(0, 0, l, h);
     S3.montrer(lieu, $('#vue'), scene, e, dt); if (lieu === 'missions') etiquettesCarte(ms / 1000); return;
   }

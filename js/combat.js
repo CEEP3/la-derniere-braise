@@ -5,14 +5,7 @@ import { avancer, sonnerRetraite, lancerPotion, retraitePossible, pieceDe, parch
 import { etat as monde } from './monde.js';
 import { theatre } from './arenes3d.js';
 import { jouer } from './son.js';
-
-// La justesse d'un signe tracé au doigt : part du modèle couverte × part du tracé qui suit le modèle.
-const semis = (l, n = 64) => { const d = l.slice(1).map((p, i) => Math.hypot(p[0] - l[i][0], p[1] - l[i][1])), tot = d.reduce((a, b) => a + b, 0) || 1, r = []; let i = 0, fait = 0; for (let k = 0; k < n; k++) { const but = tot * k / (n - 1); while (i < d.length - 1 && fait + d[i] < but) fait += d[i++]; const f = d[i] ? Math.min(1, (but - fait) / d[i]) : 0; r.push([l[i][0] + (l[i + 1][0] - l[i][0]) * f, l[i][1] + (l[i + 1][1] - l[i][1]) * f]); } return r; };
-export function noterSigne(modele, trace, tol = 0.24) {
-  if (trace.length < 2) return 0;
-  const m = semis(modele), t = semis(trace), part = (a, b) => a.filter(([x, y]) => b.some(([u, v]) => Math.hypot(x - u, y - v) < tol)).length / a.length;
-  return part(m, t) * part(t, m);
-}
+import { noterSigne, semis } from './signe.js';
 
 export function jouerExpedition(boite, e, sauver) {
   return new Promise((fini) => {
@@ -171,7 +164,7 @@ export function jouerExpedition(boite, e, sauver) {
       if (voiles.rouge > 0) { const g = c.createRadialGradient(180, H / 2, 80, 180, H / 2, H * 0.62); g.addColorStop(0, 'rgba(150,10,0,0)'); g.addColorStop(1, `rgba(150,10,0,${voiles.rouge * 0.6})`); c.fillStyle = g; c.fillRect(0, 0, 360, H); }
       if (voiles.noir > 0) { c.fillStyle = `rgba(8,4,6,${voiles.noir})`; c.fillRect(0, 0, 360, H); }
       for (const k of chiffres) { const q = (t - k.t) / 0.9; if (q > 1) continue; c.globalAlpha = 1 - q * q; c.font = `800 ${k.gros}px Georgia,serif`; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#120a0b'; c.strokeText(k.txt, k.x, k.y - q * 32); c.fillStyle = k.coul; c.fillText(k.txt, k.x, k.y - q * 32); c.globalAlpha = 1; }
-      c.font = '700 20px Georgia,serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#120a0b'; if (!signe) { c.strokeText(x.mission.nom, 180, 38, 190); c.fillStyle = '#f6e7c8'; c.fillText(x.mission.nom, 180, 38, 190); }
+      c.font = '700 19px Georgia,serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#120a0b'; if (!signe) { c.strokeText(x.mission.nom, 160, 38, 186); c.fillStyle = '#f6e7c8'; c.fillText(x.mission.nom, 160, 38, 186); }
       if (signe) dessinerSigne(dt);
       if (x.fin === 'victoire' || x.fin === 'aneanti') { c.fillStyle = x.fin === 'victoire' ? '#ffc04d' : '#c9b0b0'; c.font = '700 44px Georgia,serif'; const s = x.fin === 'victoire' ? 'Victoire' : 'Silence…'; c.strokeText(s, 180, H * 0.32); c.fillText(s, 180, H * 0.32); }
       requestAnimationFrame(image);

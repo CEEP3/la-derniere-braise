@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/moteur.js';
-import { MISSIONS, MONSTRES, DIFFICULTE } from '../js/donnees.js';
+import { MISSIONS, MONSTRES, DIFFICULTE, PARCHEMINS, COUT_PARCHEMIN, PARCHEMINS_PAR_MISSION, EVEIL } from '../js/donnees.js';
+import { noterSigne } from '../js/signe.js';
 import { jouer } from './joueur-robot.mjs';
 
 function guilde(niv = 1, score = 0.5, n = 1) {
@@ -174,4 +175,42 @@ test('une chute au combat demande du repos', () => {
 test('ennemis redoutables : jamais à la lisière ni avec un boss, et ils paient', () => {
   const { e, ids } = guilde(3, 1); const chefs = (k, salle) => { let n = 0; for (let g = 1; g <= 150; g++) { const c = M.creerCombat(e, M.mission(e, k), ids, 'equilibre', g * 7919); c.salle = salle - 1; M.avancer(c); n += c.monstres.some((m) => m.chef); } return n; };
   assert.equal(chefs('lisiere', 0), 0); assert.equal(chefs('croc', 1), 0); const n = chefs('route', 0); assert.ok(n > 15 && n < 70, `${n}/150`);
+});
+
+// --- 0.5.0 ---
+const arene = (salles, metier = 'guerrier', n = 1) => { const { e, ids } = guilde(5, 0.9, n); for (const h of e.heros) { h.metier = metier; h.trait = 'courageux'; h.pv = M.pvMax(h); } return { e, ids, lancer: (g = 7) => { const c = M.creerCombat(e, { ...MISSIONS.galeries, id: 'x', salles }, ids, 'equilibre', g * 7919); M.avancer(c); return c; } }; };
+test('écrire un parchemin coûte une essence et de l’or', () => {
+  const e = M.nouvellePartie(1); e.or = 100; e.parchemins = {}; assert.match(M.peutEcrire(e, 'feu'), /essence/); e.tresor.feu = 1; assert.equal(M.ecrire(e, 'feu'), null);
+  assert.equal(e.parchemins.feu, COUT_PARCHEMIN.nombre); assert.equal(e.tresor.feu, 0); assert.equal(e.or, 100 - COUT_PARCHEMIN.or); assert.equal(M.ecrire(e, 'arcane'), null); assert.match(M.ecrire(e, 'arcane'), /or/); assert.equal(e.parchemins.arcane, 1);
+});
+test('chaque signe se reconnaît, et pas un autre à sa place', () => {
+  for (const [k, P] of Object.entries(PARCHEMINS)) { assert.ok(noterSigne(P.trace, P.trace) > 0.95, k); const tremble = P.trace.map(([x, y], i) => [x + (i % 2 ? 0.08 : -0.08), y + 0.06]); assert.ok(noterSigne(P.trace, tremble) > 0.7, `${k} tremblé`); assert.ok(noterSigne(P.trace, [[-0.9, 0.9], [-0.8, 0.9]]) < 0.35, `${k} gribouillé`); }
+  assert.equal(noterSigne(PARCHEMINS.feu.trace, []), 0);
+});
+test('parchemins au combat : deux au plus, et un beau signe frappe plus fort', () => {
+  const { lancer } = arene([['trollin', 'trollin']]), pertes = (note) => { const c = lancer(), a = c.monstres.reduce((n, m) => n + m.pv, 0); M.lancerParchemin(c, 'feu', note); return a - c.monstres.reduce((n, m) => n + m.pv, 0); };
+  assert.ok(pertes(1) > pertes(0.45)); const c = lancer(); for (let i = 0; i < PARCHEMINS_PAR_MISSION; i++) assert.ok(M.lancerParchemin(c, 'glace', 0.5).length); assert.equal(M.lancerParchemin(c, 'glace', 0.5).length, 0);
+});
+test('le bouclier arcanique absorbe, la lumière relève', () => {
+  const { lancer } = arene([['brute', 'brute']], 'guerrier', 2), c = lancer(); M.lancerParchemin(c, 'arcane', 1); const v = c.voile; assert.ok(v > 0);
+  let vu = false; for (let i = 0; i < 40 && !vu && !c.fin; i++) vu = M.avancer(c).some((x) => x.t === 'absorbe'); assert.ok(vu && c.voile < v);
+  const h = c.heros[0]; h.tombe = true; h.pv = 0; M.lancerParchemin(c, 'lumiere', 1); assert.ok(!h.tombe && h.pv > 1);
+});
+test('l’argent empêche les morts de se relever', () => {
+  const releves = (metal) => { const { e, lancer } = arene([['squelette', 'squelette', 'squelette']], 'guerrier', 3); for (const p of e.pieces) p.metal = metal; let n = 0; for (let g = 1; g <= 60; g++) { const c = lancer(g); while (!c.fin) n += M.avancer(c).filter((x) => x.t === 'ranime').length; } return n; };
+  assert.equal(releves('argent'), 0); assert.ok(releves('acier') > 20);
+});
+test('un mage à bâton lance des sorts tant qu’il a du mana', () => {
+  const { e, lancer } = arene([['trollin', 'trollin'], ['trollin']], 'mage'); M.pieceDe(e, e.heros[0].arme).type = 'baton'; const c = lancer(), plein = c.heros[0].mana; assert.ok(plein > 0); let sorts = 0;
+  while (!c.fin && c.salle === 0) sorts += M.avancer(c).filter((x) => x.t === 'sort').length; assert.ok(sorts > 0 && sorts <= plein); assert.ok(arene([['rat']], 'mage').lancer().heros[0].mana === 0, 'pas de mana sans bâton');
+});
+test('une arme s’éveille avec ses victoires', () => {
+  const e = M.nouvellePartie(1), p = M.forger(e, { type: 'epee', style: 'solide', score: 0.7 }), a = M.attaque(p); assert.equal(M.eveil(p), 0); assert.equal(M.titrePiece(p), '');
+  p.livre.tues = { rat: 4, loup: EVEIL.paliers[0] - 4 }; assert.equal(M.eveil(p), 1); assert.equal(M.titrePiece(p), 'Fléau des loups'); assert.ok(M.attaque(p) > a);
+});
+test('le roi sans nom rappelle ses soldats', () => {
+  const { lancer } = arene([['roi']], 'guerrier', 3), c = lancer(); let vu = 0; while (!c.fin) { vu += M.avancer(c).filter((x) => x.t === 'appel').length; assert.ok(c.monstres.filter((m) => m.pv > 0).length <= 3); } assert.ok(vu > 0);
+});
+test('une partie 0.4.0 reçoit la magie sans rien perdre', () => {
+  const e = M.nouvellePartie(1); e.or = 77; delete e.parchemins; delete e.argent; M.migrer(e); assert.equal(e.or, 77); assert.deepEqual(e.parchemins, M.nouvellePartie(1).parchemins); assert.equal(e.argent, 0); assert.ok(M.verifierPartie(e) !== false);
 });

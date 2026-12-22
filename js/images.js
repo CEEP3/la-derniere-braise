@@ -27,12 +27,12 @@ export function avancerImages(budget = 9) {
 }
 const PENCHE = { epee: -0.7, hache: -0.35, baton: -0.6, bouclier: 0, armure: 0 };
 const penchee = (p) => { const g = new T.Group(), o = fabriquer(p); o.rotation.z = PENCHE[p.type]; g.add(o); return g; };
-export const imagePiece = (p) => image(`p${signe({ ...p, id: 0 })}`, () => vignette(penchee(p), { dir: [0.45, 0.12, 1], marge: 1.02 }), () => D.imagePiece(p));
-export const imageHeros = (h, gris) => image(`h${Object.values(h.app).join('.')}-${h.metier}${Math.max(3, h.niv)}${gris ? 'g' : ''}`, () => { const a = heros(h); a.maj(0.3); return vignette(a.racine, { cadre: [[-0.86, 0.62, -0.3], [0.86, 2.5, 0.3]], dir: [0.42, 0.1, 1], marge: 1, gris: !!gris }); }, () => D.imageHeros(h, gris));
+export const imagePiece = (p) => image(`p${signe({ ...p, id: 0 })}`, () => vignette(penchee(p), { dir: [0.45, 0.12, 1], marge: 0.84 }), () => D.imagePiece(p));
+export const imageHeros = (h, gris) => image(`h${Object.values(h.app).join('.')}-${h.metier}${Math.max(3, h.niv)}${gris ? 'g' : ''}`, () => { const a = heros(h); a.maj(0.3); return vignette(a.racine, { cadre: h.metier === 'mage' && h.app.coiffure !== 4 ? [[-0.9, 0.95, -0.2], [0.9, 2.75, 0.2]] : [[-0.72, 0.95, -0.2], [0.72, 2.4, 0.2]], dir: [0.42, 0.1, 1], marge: 0.95, gris: !!gris }); }, () => D.imageHeros(h, gris));
 // En pied, avec son équipement.
-export const imageEnPied = (h, eq, gris) => image(`e${Object.values(h.app).join('.')}-${h.metier}${Math.max(3, h.niv)}${gris ? 'g' : ''}${Object.values(eq).map((p) => (p ? signe(p) : '-')).join('_')}`, () => { const a = heros(h, eq); a.maj(0.3); return vignette(a.racine, { cadre: [[-1.05, 0, -0.3], [1.05, 2.5, 0.3]], dir: [0.38, 0.12, 1], marge: 1, gris: !!gris }); }, () => D.imageHeros(h, gris));
-export const imageMonstre = (k, cache) => image(`m${k}${cache ? 1 : 0}`, () => { const a = monstre(k); a.maj(0.3); if (a.haut > 3) { const e = 3 / a.haut; a.racine.scale.multiplyScalar(e); } return vignette(a.racine, { dir: [0.45, 0.12, 1], marge: 0.98, ombre: cache ? '#6b5548' : null }); }, () => D.imageMonstre(k, cache));
-export const imageTresor = (k) => image(`r${k}`, () => vignette(tresor(k), { dir: [0.3, 0.35, 1], marge: 0.95 }), () => D.imageTresor(k));
+export const imageEnPied = (h, eq, gris) => image(`e${Object.values(h.app).join('.')}-${h.metier}${Math.max(3, h.niv)}${gris ? 'g' : ''}${Object.values(eq).map((p) => (p ? signe(p) : '-')).join('_')}`, () => { const a = heros(h, eq); a.maj(0.3); return vignette(a.racine, { cadre: [[-1, 0, -0.2], [1, 2.4, 0.2]], dir: [0.38, 0.12, 1], marge: 0.94, gris: !!gris }); }, () => D.imageHeros(h, gris));
+export const imageMonstre = (k, cache) => image(`m${k}${cache ? 1 : 0}`, () => { const a = monstre(k); a.maj(0.3); if (a.haut > 3) { const e = 3 / a.haut; a.racine.scale.multiplyScalar(e); } return vignette(a.racine, { dir: [0.45, 0.12, 1], marge: 0.86, ombre: cache ? '#6b5548' : null }); }, () => D.imageMonstre(k, cache));
+export const imageTresor = (k) => image(`r${k}`, () => vignette(tresor(k), { dir: [0.3, 0.35, 1], marge: 0.8 }), () => D.imageTresor(k));
 export const imageTombe = (h) => image(`t${h.id || 0}${h.bougie ? 1 : 0}${h.niv}`, () => { const g = new T.Group(); g.add(objet('cimetiere', h.niv >= 4 ? 'grave_A' : h.niv >= 2 ? 'gravestone' : 'gravemarker_A')); if (h.bougie) g.add(objet('donjon', 'candle_triple', 0.75, 0, 0.7, 0, 1.3)); return vignette(g, { l: 96, h: 116, dir: [0.3, 0.25, 1] }); }, () => D.imageTombe(h));
 export { imageBanniere, imageEmbleme } from './dessin.js';
 let vue = null;
