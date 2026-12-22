@@ -1,7 +1,7 @@
 // Tous les dessins du jeu, faits au canevas 2D (aucune image importée).
 // Principe : chaque volume a un dégradé éclairé d'en haut à gauche et un contour de sa propre teinte. Les décors fixes sont
 // peints une seule fois dans un calque, puis on ajoute par-dessus ce qui bouge (feu, neige, brume, lumière).
-import { APPARENCE, POMMEAUX, QUALITES, MONSTRES, COULEURS_GUILDE, EMBLEMES } from './donnees.js';
+import { GARNITURES, APPARENCE, POMMEAUX, QUALITES, MONSTRES, COULEURS_GUILDE, EMBLEMES } from './donnees.js';
 
 const TAU = Math.PI * 2;
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -104,36 +104,67 @@ export const silhouettes = {
 };
 const TEINTES = { fer: ['#77706b', '#9198a0', '#a5afb8', '#b6c5d2', '#d3dde4'], acier: ['#5f6a7c', '#7387a3', '#86a0c4', '#94b8e4', '#b5d4ff'] };
 const OR = '#d6a13c';
+// Les formes au choix : lames, têtes de hache (tête, tranchant) et boucliers.
+const LAMES = [
+  [['M', -6, 14], ['L', -6.5, -38], ['Q', -4, -49, 0, -56], ['Q', 4, -49, 6.5, -38], ['L', 6, 14]],
+  [['M', -7, 14], ['Q', -4, 0, -10, -26], ['Q', -10, -42, 0, -54], ['Q', 10, -42, 10, -26], ['Q', 4, 0, 7, 14]],
+  [['M', -6, 14], ['Q', -10, -24, 14, -55], ['Q', 11, -18, 7, 14]],
+  [['M', -6, 14], ['Q', -11, 7, -6, 0], ['Q', -2, -8, -6, -16], ['Q', -11, -24, -6, -32], ['Q', -2, -42, 0, -57], ['Q', 8, -46, 6, -34], ['Q', 2, -26, 6, -18], ['Q', 11, -10, 6, -2], ['Q', 2, 6, 6, 14]],
+];
+const TETES = [
+  [[['M', -5, -44], ['L', 7, -42], ['Q', 18, -44, 29, -53], ['Q', 41, -27, 29, -1], ['Q', 18, -13, 7, -15], ['L', -5, -13], ['L', -14, -28]], [['M', 29, -53], ['Q', 41, -27, 29, -1], ['Q', 33, -27, 25, -50]]],
+  [[['M', 0, -42], ['L', 7, -40], ['Q', 18, -42, 27, -51], ['Q', 38, -27, 27, -3], ['Q', 18, -14, 7, -16], ['L', 0, -14]], [['M', 27, -51], ['Q', 38, -27, 27, -3], ['Q', 30, -27, 23, -48]]],
+  [[['M', -5, -44], ['L', 7, -43], ['Q', 18, -45, 29, -50], ['Q', 41, -18, 28, 14], ['Q', 24, -8, 7, -17], ['L', -5, -15], ['L', -11, -29]], [['M', 29, -50], ['Q', 41, -18, 28, 14], ['Q', 33, -18, 25, -48]]],
+  [[['M', -5, -36], ['L', 8, -36], ['Q', 16, -42, 18, -56], ['Q', 48, -27, 18, 4], ['Q', 16, -12, 8, -19], ['L', -5, -19]], [['M', 18, -56], ['Q', 48, -27, 18, 4], ['Q', 36, -27, 18, -56]]],
+];
+const ECUS = [
+  [['M', -29, -34], ['Q', -14, -35, 0, -44], ['Q', 14, -35, 29, -34], ['Q', 32, 18, 0, 43], ['Q', -32, 18, -29, -34]],
+  [['M', 0, -40], ['C', 46, -40, 46, 30, 0, 30], ['C', -46, 30, -46, -40, 0, -40]],
+  [['M', -26, -42], ['Q', 0, -49, 26, -42], ['L', 28, 36], ['Q', 0, 45, -28, 36]],
+  [['M', 0, -45], ['C', 40, -45, 32, 2, 0, 46], ['C', -32, 2, -40, -45, 0, -45]],
+];
 export function dessinerPiece(c, p, x, y, s, rot = 0) {
   c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s);
-  const m = TEINTES[p.metal || 'fer'][p.qualite], pom = POMMEAUX[p.pommeau] || POMMEAUX[0], gros = p.style === 'lourd' ? 1.2 : p.style === 'leger' ? 0.84 : 1, q = p.qualite;
+  const m = TEINTES[p.metal || 'fer'][p.qualite], pom = POMMEAUX[p.pommeau] || POMMEAUX[0], gros = p.style === 'lourd' ? 1.2 : p.style === 'leger' ? 0.84 : 1, q = p.qualite, F = p.forme || 0, gar = GARNITURES[p.type].choix[p.garniture || 0], grave = (x, y, k) => { if (!p.gravure) return; dessinerEmbleme(c, p.gravure - 1, x, y + 0.8, k * 1.16, 'rgba(38,20,12,.8)'); dessinerEmbleme(c, p.gravure - 1, x, y, k, '#ffd987'); };
   if (q >= 3) lueur(c, 0, -4, 62, q === 4 ? '255,190,80' : '110,180,255', 0.5);
   if (p.type === 'epee') {
-    c.save(); c.scale(gros, 1); trace(c, [['M', -6, 14], ['L', -6.5, -38], ['Q', -4, -49, 0, -56], ['Q', 4, -49, 6.5, -38], ['L', 6, 14]]); metal(c, m, -7, 0, 7, 0);
-    trait(c, nuance(m, -70), 1.6, [0, 10], [0, -36]); trait(c, 'rgba(255,255,255,.75)', 1, [-4.4, 8], [-4.8, -36]);
+    c.save(); c.scale(gros, 1); trace(c, LAMES[F]); metal(c, m, -8, 0, 8, 0);
+    if (F === 2) { trait(c, nuance(m, -60), 1.4, [2, 10], [2, -20, 9, -42]); trait(c, 'rgba(255,255,255,.75)', 1, [-4.2, 8], [-5.5, -20, 8, -48]); }
+    else { trait(c, nuance(m, -70), 1.6, [0, 10], [0, -36]); if (F !== 3) trait(c, 'rgba(255,255,255,.75)', 1, [-4.4, 8], [F === 1 ? -7.4 : -4.8, F === 1 ? -30 : -36]); }
     if (q >= 3) for (let i = 0; i < 4; i++) trait(c, q === 4 ? '#ffd87a' : '#d4ecff', 1.2, [-2, 4 - i * 9], [2.4, 0 - i * 9], [-1.4, -3 - i * 9]);
-    c.restore();
-    boite(c, -4.5, 18, 9, 23, 3); vol(c, '#6d4125', 0, 29, 12, 1.6); for (let i = 21; i < 39; i += 4) trait(c, 'rgba(255,220,170,.35)', 1, [-4, i + 1], [4, i - 1.5]);
-    const gar = q >= 2 ? OR : '#7b746f'; if (q >= 2) trace(c, [['M', -20, 9], ['Q', -10, 14, 0, 11], ['Q', 10, 14, 20, 9], ['L', 19, 16], ['Q', 8, 21, 0, 19], ['Q', -8, 21, -19, 16]]); else boite(c, -17, 11, 34, 7, 3); metal(c, gar, -20, 0, 20, 0, 1.8);
+    grave(F === 2 ? 1.5 : 0, F === 2 ? -10 : -20, 0.48); c.restore();
+    boite(c, -4.5, 18, 9, 23, 3); vol(c, gar, 0, 29, 12, 1.6); for (let i = 21; i < 39; i += 4) trait(c, 'rgba(255,220,170,.35)', 1, [-4, i + 1], [4, i - 1.5]);
+    const croix = q >= 2 ? OR : '#7b746f'; if (q >= 2) trace(c, [['M', -20, 9], ['Q', -10, 14, 0, 11], ['Q', 10, 14, 20, 9], ['L', 19, 16], ['Q', 8, 21, 0, 19], ['Q', -8, 21, -19, 16]]); else boite(c, -17, 11, 34, 7, 3); metal(c, croix, -20, 0, 20, 0, 1.8);
     if (q >= 3) { rond(c, 0, 15, 3.4); vol(c, pom, 0, 15, 4, 1); }
     rond(c, 0, 45, 6.2); vol(c, pom, 0, 45, 6.5, 1.8);
   } else if (p.type === 'hache') {
-    boite(c, -3.6, -50, 7.2, 100, 3); const g = c.createLinearGradient(-4, 0, 4, 0); g.addColorStop(0, '#a9713f'); g.addColorStop(1, '#4f2d16'); c.fillStyle = g; c.fill(); c.strokeStyle = '#2e190b'; c.lineWidth = 1.6; c.stroke();
-    c.save(); c.scale(gros, gros); trace(c, [['M', -5, -44], ['L', 7, -42], ['Q', 18, -44, 29, -53], ['Q', 41, -27, 29, -1], ['Q', 18, -13, 7, -15], ['L', -5, -13], ['L', -14, -28]]); metal(c, m, -14, -50, 36, -6);
-    trace(c, [['M', 29, -53], ['Q', 41, -27, 29, -1], ['Q', 33, -27, 25, -50]]); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); if (q >= 2) { rond(c, 11, -28, 5); c.strokeStyle = OR; c.lineWidth = 2; c.stroke(); } if (q >= 3) trait(c, q === 4 ? '#ffd87a' : '#d4ecff', 1.4, [17, -38], [22, -28, 17, -18]); c.restore();
+    boite(c, -3.6, -50, 7.2, 100, 3); const g = c.createLinearGradient(-4, 0, 4, 0); g.addColorStop(0, nuance(gar, 52)); g.addColorStop(1, nuance(gar, -28)); c.fillStyle = g; c.fill(); c.strokeStyle = '#2e190b'; c.lineWidth = 1.6; c.stroke();
+    c.save(); c.scale(gros, gros); const [tete, fil] = TETES[F]; for (const sens of F === 1 ? [-1, 1] : [1]) { c.save(); c.scale(sens, 1); trace(c, tete); metal(c, m, -14, -50, 36, -6); trace(c, fil); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); c.restore(); }
+    if (p.gravure) grave(14, -28, 0.66); else if (q >= 2) { rond(c, 11, -28, 5); c.strokeStyle = OR; c.lineWidth = 2; c.stroke(); } if (q >= 3 && !p.gravure) trait(c, q === 4 ? '#ffd87a' : '#d4ecff', 1.4, [17, -38], [22, -28, 17, -18]); c.restore();
     boite(c, -5, 22, 10, 17, 2); vol(c, pom, 0, 30, 10, 1.4); for (const i of [26, 30, 34]) trait(c, 'rgba(0,0,0,.35)', 1, [-5, i], [5, i - 2]);
     rond(c, 0, 50, 4.5); vol(c, q >= 2 ? OR : '#77706b', 0, 50, 5, 1.4);
   } else if (p.type === 'armure') {
     c.save(); c.scale(gros, 1); trace(c, [['M', -31, -32], ['Q', -22, -41, -13, -40], ['Q', 0, -22, 13, -40], ['Q', 22, -41, 31, -32], ['Q', 22, -12, 26, 6], ['L', 22, 32], ['Q', 0, 43, -22, 32], ['L', -26, 6], ['Q', -22, -12, -31, -32]]); metal(c, m, -30, -20, 30, 20);
-    trait(c, nuance(m, -80), 1.8, [0, -28], [0, 12]); trait(c, nuance(m, -70), 1.4, [-19, -14], [-10, 0, 0, -6]); trait(c, nuance(m, -70), 1.4, [19, -14], [10, 0, 0, -6]);
-    trace(c, [['M', -26, 8], ['Q', 0, 19, 26, 8], ['L', 25, 17], ['Q', 0, 28, -25, 17]]); vol(c, pom, 0, 14, 26, 1.4); rond(c, 0, 18, 4.6); metal(c, OR, -4, 14, 4, 22, 1.2);
-    trait(c, 'rgba(255,255,255,.5)', 1.6, [-24, -30], [-17, -36, -12, -35]); if (q >= 2) { trait(c, OR, 2, [-13, -38], [0, -21, 13, -38]); trait(c, OR, 2, [-21, 33], [0, 42, 21, 33]); } c.restore();
+    if (!F) { trait(c, nuance(m, -80), 1.8, [0, -28], [0, 12]); trait(c, nuance(m, -70), 1.4, [-19, -14], [-10, 0, 0, -6]); trait(c, nuance(m, -70), 1.4, [19, -14], [10, 0, 0, -6]); }
+    else { c.save(); c.clip(); c.strokeStyle = nuance(m, -75); c.lineWidth = F === 2 ? 1 : 1.5; c.beginPath();
+      if (F === 1) for (let j = 0; j < 8; j++) for (let i = -4; i < 5; i++) { const X = i * 9 + (j % 2) * 4.5, Y = -34 + j * 9; c.moveTo(X - 4.5, Y); c.quadraticCurveTo(X, Y + 13, X + 4.5, Y); }
+      else if (F === 2) for (let j = 0; j < 13; j++) for (let i = -6; i < 7; i++) { const X = i * 5.6 + (j % 2) * 2.8, Y = -36 + j * 6; c.moveTo(X + 2.4, Y); c.arc(X, Y, 2.4, 0, TAU); }
+      else for (let j = 0; j < 7; j++) { c.moveTo(-34, -24 + j * 9); c.quadraticCurveTo(0, -13 + j * 9, 34, -24 + j * 9); }
+      c.stroke(); c.restore(); }
+    grave(0, -8, 0.8);
+    trace(c, [['M', -26, 8], ['Q', 0, 19, 26, 8], ['L', 25, 17], ['Q', 0, 28, -25, 17]]); vol(c, pom, 0, 14, 26, 1.4); rond(c, 0, 18, 4.6); metal(c, gar, -4, 14, 4, 22, 1.2);
+    trait(c, 'rgba(255,255,255,.5)', 1.6, [-24, -30], [-17, -36, -12, -35]); if (q >= 2 || p.garniture) { trait(c, gar, 2.4, [-13, -38], [0, -21, 13, -38]); trait(c, gar, 2.4, [-21, 33], [0, 42, 21, 33]); } c.restore();
   } else {
-    c.save(); c.scale(gros, gros); const b = [['M', -29, -34], ['Q', -14, -35, 0, -44], ['Q', 14, -35, 29, -34], ['Q', 32, 18, 0, 43], ['Q', -32, 18, -29, -34]]; trace(c, b); metal(c, m, -30, -30, 30, 26);
+    c.save(); c.scale(gros, gros); const b = ECUS[F], M = p.garniture || 0, clair = nuance(pom, 60); trace(c, b); metal(c, m, -30, -30, 30, 26);
     c.save(); c.scale(0.81, 0.81); trace(c, b); vol(c, pom, -4, -8, 38, 1.6); c.restore();
-    c.save(); c.scale(0.81, 0.81); trace(c, b); c.clip(); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, -50, 40, 100); trait(c, nuance(pom, 60), 2.4, [-34, -14], [0, 4], [34, -14]); c.restore();
-    c.lineCap = 'butt'; trait(c, nuance(m, 10), 5, [0, -35], [0, 34]); rond(c, 0, -6, 9.5); metal(c, q >= 2 ? OR : m, -9, -14, 9, 4, 1.8); if (q >= 3) { rond(c, 0, -6, 4); vol(c, q === 4 ? '#c9483a' : '#4a83c4', 0, -6, 4.5, 1); }
-    for (const [X, Y] of [[-24, -29], [24, -29], [-24, 2], [24, 2], [0, 37]]) { rond(c, X, Y, 1.9); c.fillStyle = nuance(m, 50); c.fill(); } c.restore();
+    c.save(); c.scale(0.81, 0.81); trace(c, b); c.clip(); c.fillStyle = clair;
+    if (M === 0) trait(c, clair, 2.4, [-34, -14], [0, 4], [34, -14]); else if (M === 2) { c.fillRect(-6, -60, 12, 120); c.fillRect(-50, -14, 100, 12); } else if (M === 3) { c.fillRect(-50, -60, 50, 53); c.fillRect(0, -7, 50, 70); }
+    else if (M === 4) for (const X of [-30, -12, 6, 24]) c.fillRect(X, -60, 8, 120); else if (M === 5) { c.rotate(-0.72); c.fillRect(-70, -9, 140, 14); c.rotate(0.72); }
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, -50, 50, 110); c.restore();
+    if (M === 0) { c.save(); trace(c, b); c.clip(); c.lineCap = 'butt'; trait(c, nuance(m, 10), 5, [0, -36], [0, 34]); c.restore(); }
+    if (p.gravure) { rond(c, 0, -6, 17); vol(c, nuance(pom, -40), 0, -6, 17, 0); rond(c, 0, -6, 17); c.strokeStyle = q >= 2 ? OR : m; c.lineWidth = 2.6; c.stroke(); grave(0, -6, 0.86); }
+    else { rond(c, 0, -6, 9.5); metal(c, q >= 2 ? OR : m, -9, -14, 9, 4, 1.8); if (q >= 3) { rond(c, 0, -6, 4); vol(c, q === 4 ? '#c9483a' : '#4a83c4', 0, -6, 4.5, 1); } }
+    if (!F) for (const [X, Y] of [[-24, -29], [24, -29], [-24, 2], [24, 2], [0, 37]]) { rond(c, X, Y, 1.9); c.fillStyle = nuance(m, 50); c.fill(); } c.restore();
   }
   if (p.etat < 70) for (let i = 0; i < (p.etat < 35 ? 6 : 3); i++) { const yy = -38 + i * 10, xx = p.type === 'epee' ? -4 : -14 + i * 6; trait(c, 'rgba(24,14,10,.7)', 1.3, [xx, yy], [xx + 5, yy + 2], [xx + 8, yy + 6]); }
   c.restore();
@@ -330,7 +361,8 @@ export function decorForge(c, h, t, e) {
   });
   fenetre(c, 288, 26, soir, t); const F = 18 + L / 2; flamme(c, F - 18, y - 6, 0.85, t + 3, 1); flamme(c, F + 18, y - 6, 0.8, t + 1.4, 1); flamme(c, F, y - 5, 1.35 + n * 0.06, t); enclume(c, 236, y + 8, 1.02); if (e.outils.enclume) trait(c, 'rgba(255,200,90,.8)', 1.6, [208, y - 53], [270, y - 53]);
   e.pieces.filter((p) => !p.porteur && !p.perdue).slice(-1).forEach((p) => { c.save(); c.translate(238, y - 58); dessinerPiece(c, p, 0, p.type === 'bouclier' || p.type === 'armure' ? -17 : 0, 0.44, p.type === 'bouclier' || p.type === 'armure' ? 0 : 1.45); c.restore(); });
-  e.apprentis?.forEach((a, i) => dessinerHeros(c, a, 292 - i * 116, y + 14, 0.72, { t, coup: a.type ? Math.max(0, Math.sin(t * 3 + i)) * 0.5 : 0 }));
+  if (e.forgeron) dessinerHeros(c, e.forgeron, 182, y + 14, 0.86, { t, regard: 2, coup: e.forgeron.actif ? Math.max(0, Math.sin(t * 2.4)) * 0.6 : 0 });
+  e.apprentis?.forEach((a, i) => dessinerHeros(c, a, 290 + i * 40, y + 14, 0.72, { t, coup: a.type ? Math.max(0, Math.sin(t * 3 + i)) * 0.5 : 0 }));
   const v = 0.5 + Math.sin(t * 8) * 0.035 + Math.sin(t * 13) * 0.02; lueur(c, F, y - 46, 235, '255,125,40', v); lueur(c, F, y + 6, 130, '255,150,60', v * 0.7); braises(c, F, y - 40, t, 18, 190);
 }
 export function decorBoutique(c, h, t, e) {
@@ -434,7 +466,7 @@ export function decorDonjon(c, l, h, nom, t, sol) {
 // --- Vignettes ---
 const vues = new Map();
 function vignette(cle, l, h, f) { if (vues.has(cle)) return vues.get(cle); const k = document.createElement('canvas'); k.width = l * 2.5; k.height = h * 2.5; const c = k.getContext('2d'); c.scale(2.5, 2.5); f(c); const u = k.toDataURL(); if (vues.size > 260) vues.clear(); vues.set(cle, u); return u; }
-export const imagePiece = (p) => vignette(`p${p.type}${p.style}${p.metal}${p.qualite}${p.pommeau}${p.etat < 35 ? 2 : p.etat < 70 ? 1 : 0}`, 56, 56, (c) => dessinerPiece(c, p, p.type === 'hache' ? 24 : 28, 29, 0.52, p.type === 'epee' ? 0.7 : p.type === 'hache' ? 0.4 : 0));
+export const imagePiece = (p) => vignette(`p${p.type}${p.style}${p.metal}${p.qualite}-${p.pommeau}-${p.forme || 0}${p.garniture || 0}${p.gravure || 0}${p.etat < 35 ? 2 : p.etat < 70 ? 1 : 0}`, 56, 56, (c) => dessinerPiece(c, p, p.type === 'hache' ? 24 : 28, 29, 0.52, p.type === 'epee' ? 0.7 : p.type === 'hache' ? 0.4 : 0));
 export const imageHeros = (h, gris) => vignette(`h${JSON.stringify(h.app)}${h.metier}${h.niv >= 4}${gris ? 1 : 0}`, 60, 64, (c) => { dessinerHeros(c, { ...h, id: 0 }, 30, 92, 0.86, { t: 1 }); if (gris) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(84,88,104,.62)'; c.fillRect(0, 0, 60, 64); } });
 export const imageMonstre = (k, cache) => vignette(`m${k}${cache ? 1 : 0}`, 60, 60, (c) => { const m = MONSTRES[k], haut = k === 'soie' ? 132 : m.troll ? 112 : m.gobelin || k === 'ombre' || k === 'bandit' ? 100 : 72; dessinerMonstre(c, k, m.troll ? 33 : 32, 56, Math.min(0.62, 54 / haut) / m.taille); if (cache) { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#6b5548'; c.fillRect(0, 0, 60, 60); } });
 export const imageBanniere = (g) => vignette(`b${g.embleme}${g.couleur}`, 60, 74, (c) => banniere(c, g, 30, 6, 1.12));

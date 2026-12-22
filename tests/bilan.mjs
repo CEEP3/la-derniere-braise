@@ -5,7 +5,7 @@ for (const adresse of [0.45, 0.65, 0.85]) for (const plan of ['mixte', 'vendeur'
   const r = Array.from({ length: 60 }, (_, i) => jouer({ graine: i + 1, adresse, plan, jours: 60 }));
   const dix = Array.from({ length: 60 }, (_, i) => jouer({ graine: i + 1, adresse, plan, jours: 10 }));
   const f = (k) => { const l = r.map((x) => x.suivi[k]).filter(Boolean); return `${l.length}/60 au jour ${moy(l)}`; };
-  console.log(`adresse ${adresse} ${plan.padEnd(8)} | or gagné j10 ${moy(dix.map((x) => x.e.stats.or))} j60 ${moy(r.map((x) => x.e.stats.or))} | rép. j10 ${moy(dix.map((x) => x.e.rep))} j60 ${moy(r.map((x) => x.e.rep))} | morts ${moy(r.map((x) => x.suivi.morts))} | Croc ${f('croc')} | Grumbar ${f('grumbar')} | Soie ${f('soie')} | Gorm ${f('gorm')} | commandes ${moy(r.map((x) => x.suivi.commandes))}`);
+  console.log(`adresse ${adresse} ${plan.padEnd(8)} | or gagné j10 ${moy(dix.map((x) => x.e.stats.or))} j60 ${moy(r.map((x) => x.e.stats.or))} | rép. j10 ${moy(dix.map((x) => x.e.rep))} j60 ${moy(r.map((x) => x.e.rep))} | morts ${moy(r.map((x) => x.suivi.morts))} | Croc ${f('croc')} | Grumbar ${f('grumbar')} | Soie ${f('soie')} | Gorm ${f('gorm')} | forgeron ${f('forgeron')} | clients/j ${moy(r.map((x) => x.suivi.clients / 60))}, repartis ${moy(r.map((x) => x.suivi.repartis / 60))}, stock du soir ${moy(r.map((x) => x.suivi.reste / 60))}, étal vide ${moy(r.map((x) => x.suivi.vides))} j | commandes ${moy(r.map((x) => x.suivi.commandes))}`);
 }
 // Danger de chaque mission selon l'équipe
 for (const [niv, q, metal] of [[1, 1, 'fer'], [2, 2, 'fer'], [3, 2, 'fer'], [3, 2, 'acier'], [4, 2, 'acier'], [4, 3, 'acier'], [5, 3, 'acier'], [5, 4, 'acier']]) for (const n of [2, 3]) {

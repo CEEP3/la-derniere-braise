@@ -65,3 +65,5 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 .tombes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:#16211d;border-radius:14px;padding:14px 8px}.tombes button{background:none;border:0;padding:0 0 6px;font-size:14px}.tombes img{display:block;margin:0 auto;max-width:100%}
 @media (prefers-reduced-motion:reduce){#fenetre{animation:none}#bulle{transition:none}}
 @media (max-height:640px){#scene{height:27dvh}}
+
+.apercu{position:sticky;top:-16px;z-index:2;width:140px;margin:0 auto;border-radius:0 0 70px 70px;background:radial-gradient(closest-side,rgba(58,36,28,.96) 70%,rgba(58,36,28,0))}

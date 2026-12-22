@@ -25,7 +25,22 @@ export const STYLES = {
   leger: { nom: 'Légère', nomM: 'Léger', effet: 'agit plus souvent en combat' },
   lourd: { nom: 'Lourde', nomM: 'Lourd', effet: 'plus de force ou de protection' },
 };
-export const POMMEAUX = ['#c9483a', '#e0a63a', '#4f9d69', '#4a83c4', '#8a5bb5', '#d8d2c4'];
+export const POMMEAUX = ['#c9483a', '#e0a63a', '#4f9d69', '#4a83c4', '#8a5bb5', '#d8d2c4', '#2b2a30', '#e58ab0', '#57c4c0', '#8a5a34'];
+// Personnalisation (l'aspect seulement). L'indice 0 est toujours l'allure d'origine.
+export const FORMES = {
+  epee: ['Droite', 'Glaive', 'Sabre', 'Flamme'], hache: ['Simple', 'Double', 'Barbue', 'Croissant'],
+  bouclier: ['Écu', 'Rond', 'Pavois', 'Goutte'], armure: ['Plastron', 'Écailles', 'Mailles', 'Lames'],
+};
+const CUIRS = ['#6d4125', '#2b2a30', '#8c2f2f', '#d8cbb0', '#2f5d50', '#2f4a7a'];
+export const GARNITURES = {
+  epee: { nom: 'Poignée', choix: CUIRS }, hache: { nom: 'Manche', choix: CUIRS },
+  bouclier: { nom: 'Motif', choix: ['Chevron', 'Uni', 'Croix', 'Quartiers', 'Rayures', 'Bande'] },
+  armure: { nom: 'Bordure', choix: ['#d6a13c', '#d5dbe2', '#b5652f', '#2b2a30', '#8c2f2f', '#2f4a7a'] },
+};
+export const NOMS_PIECES = {
+  f: ['Aube-Rouge', 'Mordante', 'Veilleuse', 'Brise-Nuit', 'La Têtue', 'Cendrillarde', 'Dent-de-Givre', 'Promesse', 'La Juste', 'Tisonne', 'Vieille-Rancune', 'Belle-Humeur'],
+  m: ['Rempart', 'Tient-Bon', 'Le Têtu', 'Mur-de-Braise', 'Grand-Calme', 'Bon-Voisin', 'Dernier-Mot', 'Vieux-Chêne', 'Lune-Pleine', 'Pas-Aujourd’hui'],
+};
 
 export const OUTILS = {
   fourneau: { nom: 'Fourneau', effet: 'Une pièce de plus par jour, chauffe plus facile', prix: [70, 180, 400] },
@@ -66,6 +81,16 @@ export const RUMEURS = [
   { texte: "Un tournoi se prépare : les épées s'arrachent.", objet: 'epee' },
   { texte: "L'hiver sera rude : on manque de haches.", objet: 'hache' },
 ];
+
+// L'affluence change chaque jour. La rumeur de la veille l'annonce, mais se trompe une fois sur quatre.
+export const AFFLUENCES = {
+  calme: { nom: 'Journée calme', clients: 0.5, poids: 3, bourse: 1, presage: 'peu de monde sur les routes.', constat: 'Peu de monde aujourd’hui. Garde ton stock pour un meilleur jour.' },
+  normal: { nom: 'Journée ordinaire', clients: 1, poids: 4, bourse: 1, presage: 'une journée comme les autres.', constat: 'Une journée ordinaire commence.' },
+  foule: { nom: 'Il y a foule', clients: 1.7, poids: 2, bourse: 1.1, presage: 'des voyageurs en nombre.', constat: 'Il y a foule aujourd’hui !' },
+  marche: { nom: 'Jour de marché', clients: 2.3, poids: 1, bourse: 1.2, presage: 'un grand jour de marché !', constat: 'Jour de marché : tout le bourg est là !' },
+};
+export const PRESAGE_JUSTE = 0.75;
+export const CLIENTS_MAX = 14;
 
 export const PALIERS = [
   { rep: 0, nom: 'Vieille échoppe', clients: 3 },
@@ -122,6 +147,8 @@ export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobel
 export const COMMANDES = { rep: 20, max: 2, chance: 0.6, prime: 1.5, repGain: 5, repPerte: 6,
   clients: ['Le capitaine du guet', 'La doyenne du bourg', 'Un marchand de passage', 'Le maître de chasse', 'Dame Ysoline', 'Le convoi du Nord'] };
 export const APPRENTIS = { rep: [60, 130], prix: [120, 240], maitrise: 2, noms: ['Pip', 'Lou', 'Noisette', 'Gaël', 'Suie', 'Merle'] };
+// Le forgeron refait chaque pièce du joueur, un cran moins bien. `seconde` : sa qualité selon celle du joueur.
+export const FORGERON = { rep: 15, prix: 90, solde: 4, seconde: [0, 1, 1, 2, 2], noms: ['Barnabé', 'Maugrim', 'Odilon', 'Grosjean', 'Anselme', 'Thibaud'] };
 export const EMBLEMES = ['flamme', 'epee', 'loup', 'couronne', 'etoile', 'enclume'];
 export const COULEURS_GUILDE = ['#8c2f2f', '#2f5d50', '#2f4a7a', '#5b3a6e', '#8a6420', '#33363d'];
 

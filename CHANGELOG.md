@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.3.0 (22/12/2026)
+
+- **Affluence** : journée calme, ordinaire, foule ou jour de marché. La rumeur l'annonce, mais se trompe parfois.
+- Bilan du soir à la boutique : ventes, clients repartis les mains vides, stock restant.
+- **Forgeron** à embaucher (15 de réputation) : il refait chaque pièce forgée, contre du métal et 4 or.
+- **Personnalisation** : 4 formes par type de pièce, 10 couleurs, poignée, motif ou bordure, gravure, idées de noms.
+  Le dernier choix devient la marque de la maison.
+
 ## 0.2.0 (lot 2, 22/12/2026)
 
 - **Graphismes refaits** : personnages, monstres, armes, lieux et combats, avec volumes, matières et lumière.

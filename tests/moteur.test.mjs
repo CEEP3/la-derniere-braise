@@ -117,3 +117,24 @@ test('l’acier et l’armure s’ouvrent avec l’histoire', () => {
   const e = M.nouvellePartie(1); e.acier = 9; assert.ok(M.peutForger(e, 'epee', 'acier')); assert.ok(M.peutForger(e, 'armure'));
   e.vaincus = { croc: 1, grumbar: 1 }; assert.equal(M.peutForger(e, 'epee', 'acier'), null); assert.equal(M.peutForger(e, 'armure'), null); assert.equal(M.tailleEquipe(e), 3);
 });
+
+// --- 0.3.0 ---
+test('affluence : des jours calmes et des jours de foule', () => {
+  const n = { calme: [], normal: [], foule: [], marche: [] }; let juste = 0;
+  const e = M.nouvellePartie(8); for (let i = 0; i < 400; i++) { M.passerNuit(e); juste += e.presage === e.affluence; M.ouvrir(e); n[e.affluence].push(e.clients.length); }
+  const m = (l) => l.reduce((a, b) => a + b, 0) / l.length; assert.ok(m(n.calme) < 2.2 && m(n.calme) >= 1); assert.ok(m(n.marche) > 5.5); assert.ok(m(n.foule) > m(n.normal)); assert.ok(juste > 280 && juste < 390, `${juste}/400`);
+});
+test('le stock non vendu reste, les clients non servis sont comptés', () => {
+  const e = M.nouvellePartie(1); M.forger(e, { type: 'epee', style: 'solide', score: 0.5 }); M.ouvrir(e); const n = e.clients.length; M.renvoyer(e); M.fermerBoutique(e);
+  assert.equal(e.comptoir.repartis, n); M.passerNuit(e); assert.equal(M.aVendre(e).length, 1);
+});
+test('le forgeron double la forge, avec son métal et sa solde', () => {
+  const e = M.nouvellePartie(1); assert.ok(M.embaucherForgeron(e)); e.rep = 15; e.or = 100; assert.equal(M.embaucherForgeron(e), null); assert.ok(M.embaucherForgeron(e));
+  const p = M.forger(e, { type: 'epee', style: 'leger', score: 0.9, pommeau: 3, forme: 2, gravure: 1, nom: 'Aube' }), d = M.seconder(e, p).piece;
+  assert.equal(e.fer, 4); assert.equal(e.or, 6); assert.equal(e.forgees, 1); assert.equal(d.qualite, 2); assert.equal(d.forme, 2); assert.equal(d.nom, ''); assert.notEqual(d.id, p.id); assert.notEqual(d.livre, p.livre);
+  const q = M.forger(e, { type: 'epee', style: 'solide', score: 0.5 }); assert.ok(M.seconder(e, q).raison); e.forgeron.actif = false; assert.equal(M.seconder(e, q), null);
+});
+test('une partie de la 0.2.0 est complétée', () => {
+  const e = M.nouvellePartie(4); M.forger(e, { type: 'epee', style: 'solide', score: 0.5 }); for (const k of ['affluence', 'presage', 'affluenceDemain', 'presageDemain', 'comptoir', 'forgeron', 'marque']) delete e[k]; delete e.pieces[0].forme;
+  M.migrer(e); assert.equal(e.pieces[0].forme, 0); M.orner(e, e.pieces[0], 'forme', 3); assert.equal(e.marque.epee.forme, 3); M.ouvrir(e); M.passerNuit(e); assert.ok(e.affluence);
+});
