@@ -7,7 +7,7 @@ const TAU = Math.PI * 2;
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const canaux = (hex) => (hex[0] === '#' ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : hex.match(/\d+/g).slice(0, 3).map(Number));
 export function nuance(hex, n) { const [r, v, b] = canaux(hex).map((x) => Math.max(0, Math.min(255, Math.round(x + n)))); return `rgb(${r},${v},${b})`; }
-function trace(c, d) { c.beginPath(); for (const [k, ...a] of d) c[{ M: 'moveTo', L: 'lineTo', Q: 'quadraticCurveTo', C: 'bezierCurveTo' }[k]](...a); c.closePath(); }
+export function trace(c, d) { c.beginPath(); for (const [k, ...a] of d) c[{ M: 'moveTo', L: 'lineTo', Q: 'quadraticCurveTo', C: 'bezierCurveTo' }[k]](...a); c.closePath(); }
 const poly = (c, p) => trace(c, p.map((q, i) => [i ? 'L' : 'M', ...q]));
 const rond = (c, x, y, r, ry = r, rot = 0) => { c.beginPath(); c.ellipse(x, y, Math.max(0, r), Math.max(0, ry), rot, 0, TAU); };
 const boite = (c, x, y, l, h, r = 3) => { c.beginPath(); c.roundRect(x, y, l, h, r); };
@@ -99,14 +99,15 @@ function neige(c, l, h, t, n = 34) { c.fillStyle = '#fff'; for (let i = 0; i < n
 export const silhouettes = {
   epee: [[-6, 14], [-7, -40], [0, -54], [7, -40], [6, 14]],
   hache: [[-4, -46], [4, -46], [8, -42], [30, -50], [36, -26], [30, -4], [8, -16], [-4, -12], [-12, -28]],
+  baton: [[-4, 42], [-5, -34], [-14, -44], [-9, -58], [0, -64], [9, -58], [14, -44], [5, -34], [4, 42]],
   bouclier: [[-30, -36], [0, -44], [30, -36], [29, 6], [0, 42], [-29, 6]],
   armure: [[-32, -34], [-14, -40], [0, -28], [14, -40], [32, -34], [28, -8], [24, 34], [0, 40], [-24, 34], [-28, -8]],
 };
-const TEINTES = { fer: ['#77706b', '#9198a0', '#a5afb8', '#b6c5d2', '#d3dde4'], acier: ['#5f6a7c', '#7387a3', '#86a0c4', '#94b8e4', '#b5d4ff'],
+export const TEINTES = { fer: ['#77706b', '#9198a0', '#a5afb8', '#b6c5d2', '#d3dde4'], acier: ['#5f6a7c', '#7387a3', '#86a0c4', '#94b8e4', '#b5d4ff'],
   os: ['#a99a7c', '#c4b696', '#d6caac', '#e6dcc2', '#f6efda'], obsidienne: ['#26212e', '#302a3c', '#3a3249', '#463b5c', '#574a78'], chitine: ['#46602f', '#567a35', '#67943c', '#79ae44', '#93cf55'],
-  pierre: ['#4c6d6b', '#588280', '#659894', '#74aea8', '#8fcbc3'], dragon: ['#7d2a20', '#982f22', '#b23626', '#cf412b', '#ec5a35'] };
+  pierre: ['#4c6d6b', '#588280', '#659894', '#74aea8', '#8fcbc3'], dragon: ['#7d2a20', '#982f22', '#b23626', '#cf412b', '#ec5a35'], argent: ['#8f949c', '#aab0ba', '#c4ccd8', '#dfe7f2', '#f6fbff'] };
 // Le grain des matériaux rares, posé dans le tracé courant.
-function grain(c, k, m) {
+export function grain(c, k, m) {
   if (!RARES[k]) return;
   c.save(); c.clip(); c.lineCap = 'round'; c.lineWidth = 1.1; c.strokeStyle = nuance(m, -70); c.beginPath();
   if (k === 'dragon') { for (let j = 0; j < 15; j++) for (let i = -6; i < 7; i++) { const X = i * 7 + (j % 2) * 3.5, Y = -60 + j * 7.4; c.moveTo(X - 3.5, Y); c.quadraticCurveTo(X, Y + 10, X + 3.5, Y); } c.stroke(); }
@@ -120,9 +121,9 @@ export function dessinerGemme(c, k, x, y, r) {
   const q = GEMMES[k].coul, p = [[-0.55, -0.85], [0.55, -0.85], [1, -0.2], [0.5, 0.85], [-0.5, 0.85], [-1, -0.2]].map(([a, b]) => [x + a * r, y + b * r]);
   lueur(c, x, y, r * 2, canaux(q).join(','), 0.5); poly(c, p); vol(c, q, x, y, r, r * 0.24); poly(c, [[x - r * 0.4, y - r * 0.6], [x + r * 0.35, y - r * 0.6], [x + r * 0.1, y], [x - r * 0.5, y - r * 0.05]]); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill();
 }
-const GLYPHES = {
+export const GLYPHES = {
   feu: [[[0, 5], [0, -5]], [[0, -5], [3.4, -1.5]], [[0, 0], [-3.4, -3.5]]], foudre: [[[2.4, -5], [-2.2, 0], [2.2, 0.6], [-2.4, 5]]], poison: [[[0, -5.4], [-3.2, 1], [-2, 4.4], [2, 4.4], [3.2, 1], [0, -5.4]], [[0, 0.4], [0, 1.6]]],
-  glace: [[[0, -5], [0, 5]], [[-3.4, -2.6], [3.4, 2.6]], [[3.4, -2.6], [-3.4, 2.6]]], tenebres: [[[2.6, -4.6], [-2.6, -1.5], [2.6, 1.5], [-2.6, 4.6]], [[-2.8, -4.6], [-2.8, 0]]],
+  glace: [[[0, -5], [0, 5]], [[-3.4, -2.6], [3.4, 2.6]], [[3.4, -2.6], [-3.4, 2.6]]], tenebres: [[[2.6, -4.6], [-2.6, -1.5], [2.6, 1.5], [-2.6, 4.6]], [[-2.8, -4.6], [-2.8, 0]]], lumiere: [[[0, -5.4], [0, 5.4]], [[-4.4, 0], [4.4, 0]], [[-2.4, -2.4], [2.4, 2.4]], [[2.4, -2.4], [-2.4, 2.4]]],
 };
 function glyphe(c, k, x, y, s, t) {
   const f = 0.72 + Math.sin(t * 2.6 + y * 0.12) * 0.28, L = GLYPHES[k].map((l) => l.map(([a, b]) => [x + a * s, y + b * s]));
@@ -131,7 +132,7 @@ function glyphe(c, k, x, y, s, t) {
   for (const l of L) trait(c, RUNES[k].coul, 1.35 * Math.sqrt(s), ...l);
 }
 // L'aura d'une rune : derrière la pièce (avant = 0), puis devant (avant = 1).
-const ZONES = { epee: [-9, 9, -54, 10], hache: [-6, 34, -52, -4], bouclier: [-30, 30, -40, 38], armure: [-28, 28, -36, 36] };
+const ZONES = { epee: [-9, 9, -54, 10], hache: [-6, 34, -52, -4], baton: [-14, 14, -66, 10], bouclier: [-30, 30, -40, 38], armure: [-28, 28, -36, 36] };
 function aura(c, k, type, t, avant) {
   const [x0, x1, y0, y1] = ZONES[type], l = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rvb = RUNES[k].rvb, n = l > 30 ? 12 : 9;
   c.save();
@@ -151,19 +152,19 @@ function aura(c, k, type, t, avant) {
 }
 const OR = '#d6a13c';
 // Les formes au choix : lames, têtes de hache (tête, tranchant) et boucliers.
-const LAMES = [
+export const LAMES = [
   [['M', -6, 14], ['L', -6.5, -38], ['Q', -4, -49, 0, -56], ['Q', 4, -49, 6.5, -38], ['L', 6, 14]],
   [['M', -7, 14], ['Q', -4, 0, -10, -26], ['Q', -10, -42, 0, -54], ['Q', 10, -42, 10, -26], ['Q', 4, 0, 7, 14]],
   [['M', -6, 14], ['Q', -10, -24, 14, -55], ['Q', 11, -18, 7, 14]],
   [['M', -6, 14], ['Q', -11, 7, -6, 0], ['Q', -2, -8, -6, -16], ['Q', -11, -24, -6, -32], ['Q', -2, -42, 0, -57], ['Q', 8, -46, 6, -34], ['Q', 2, -26, 6, -18], ['Q', 11, -10, 6, -2], ['Q', 2, 6, 6, 14]],
 ];
-const TETES = [
+export const TETES = [
   [[['M', -5, -44], ['L', 7, -42], ['Q', 18, -44, 29, -53], ['Q', 41, -27, 29, -1], ['Q', 18, -13, 7, -15], ['L', -5, -13], ['L', -14, -28]], [['M', 29, -53], ['Q', 41, -27, 29, -1], ['Q', 33, -27, 25, -50]]],
   [[['M', 0, -42], ['L', 7, -40], ['Q', 18, -42, 27, -51], ['Q', 38, -27, 27, -3], ['Q', 18, -14, 7, -16], ['L', 0, -14]], [['M', 27, -51], ['Q', 38, -27, 27, -3], ['Q', 30, -27, 23, -48]]],
   [[['M', -5, -44], ['L', 7, -43], ['Q', 18, -45, 29, -50], ['Q', 41, -18, 28, 14], ['Q', 24, -8, 7, -17], ['L', -5, -15], ['L', -11, -29]], [['M', 29, -50], ['Q', 41, -18, 28, 14], ['Q', 33, -18, 25, -48]]],
   [[['M', -5, -36], ['L', 8, -36], ['Q', 16, -42, 18, -56], ['Q', 48, -27, 18, 4], ['Q', 16, -12, 8, -19], ['L', -5, -19]], [['M', 18, -56], ['Q', 48, -27, 18, 4], ['Q', 36, -27, 18, -56]]],
 ];
-const ECUS = [
+export const ECUS = [
   [['M', -29, -34], ['Q', -14, -35, 0, -44], ['Q', 14, -35, 29, -34], ['Q', 32, 18, 0, 43], ['Q', -32, 18, -29, -34]],
   [['M', 0, -40], ['C', 46, -40, 46, 30, 0, 30], ['C', -46, 30, -46, -40, 0, -40]],
   [['M', -26, -42], ['Q', 0, -49, 26, -42], ['L', 28, 36], ['Q', 0, 45, -28, 36]],
@@ -200,6 +201,11 @@ export function dessinerPiece(c, p, x, y, s, rot = 0) {
     if (p.gemme) { rond(c, 2, -28, 8); metal(c, or, -6, -36, 10, -20, 1.4); dessinerGemme(c, p.gemme, 2, -28, 5.6); } else if (q >= 2) { rond(c, 2, -28, 4.6); metal(c, or, -3, -33, 7, -23, 1.3); } c.restore();
     boite(c, -5, 22, 10, 17, 2); vol(c, pom, 0, 30, 10, 1.4); for (const i of [26, 30, 34]) trait(c, 'rgba(0,0,0,.35)', 1, [-5, i], [5, i - 2]);
     rond(c, 0, 50, 4.5); vol(c, or, 0, 50, 5, 1.4);
+  } else if (p.type === 'baton') {
+    const o = p.gemme ? GEMMES[p.gemme].coul : p.rune ? RUNES[p.rune].coul : pom; trace(c, F ? [['M', -3, -40], ['L', 3, -40], ['L', 3.4, 52], ['L', -3.4, 52]] : [['M', -3, -40], ['Q', 5, -18, -1, 4], ['Q', -6, 26, -2, 52], ['L', 4, 52], ['Q', 0, 26, 5, 4], ['Q', 10, -18, 3, -40]]); vol(c, gar, 0, 0, 40, 1.6);
+    if (F >= 2) for (let i = -28; i < 44; i += F === 2 ? 14 : 8) trait(c, or, 2, [-4, i], [4, i - (F === 3 ? 4 : 0)]);
+    if (G === 1) trait(c, or, 4, [-8, -40], [-24, -56, -8, -70]); else if (G === 3) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; trait(c, or, 2.4, [Math.cos(a) * 11, -54 + Math.sin(a) * 11], [Math.cos(a) * 17, -54 + Math.sin(a) * 17]); } else for (const d of [-1, 1]) trait(c, or, 3.6, [d * 2, -38], [d * (G === 2 ? 24 : 15), -46, d * (G === 2 ? 22 : 7), -68]);
+    lueur(c, 0, -54, 28, canaux(o).join(','), 0.6); rond(c, 0, -54, 9 * gros); vol(c, o, 0, -54, 10, 1.4);
   } else if (p.type === 'armure') {
     c.save(); c.scale(gros, 1); const b = [['M', -31, -32], ['Q', -22, -41, -13, -40], ['Q', 0, -22, 13, -40], ['Q', 22, -41, 31, -32], ['Q', 22, -12, 26, 6], ['L', 22, 32], ['Q', 0, 43, -22, 32], ['L', -26, 6], ['Q', -22, -12, -31, -32]]; trace(c, b); metal(c, m, -30, -20, 30, 20); if (!F) { trace(c, b); grain(c, mat, m); } trace(c, b);
     if (!F) { if (!rare) { trait(c, nuance(m, -80), 1.8, [0, -28], [0, 12]); trait(c, nuance(m, -70), 1.4, [-19, -14], [-10, 0, 0, -6]); trait(c, nuance(m, -70), 1.4, [19, -14], [10, 0, 0, -6]); } }
@@ -290,7 +296,8 @@ export function dessinerHeros(c, h, x, y, s, o = {}) {
   }
   trait(c, nuance(peau, -56), 1.6, [R * 1.4 + 0.5, Y + 2], [R * 1.7 + 2.2, Y + 5, R * 1.3, Y + 5.4]);
   if (o.peur) { rond(c, R, Y + 10.5, 2.6, 3.2); c.fillStyle = '#4e1d18'; c.fill(); } else trait(c, h.app.barbe ? '#5b2a20' : nuance(peau, -88), 1.7, [R - 3.6, Y + 9.6], [R, Y + (bras ? 9 : 12.4), R + 3.8, Y + 9.2]);
-  if (coif === 'capuche') { trace(c, [['M', -19, Y + 18], ['Q', -27, Y - 20, -3, Y - 28], ['Q', 27, Y - 28, 20, Y + 18], ['Q', 14, Y + 20, 13, Y + 8], ['Q', 19, Y - 15, 0, Y - 17], ['Q', -19, Y - 15, -13, Y + 8], ['Q', -14, Y + 20, -19, Y + 18]]); vol(c, nuance(tenue, -20), 0, Y - 6, 27); trait(c, nuance(tenue, 24), 1.5, [-14, Y + 6], [-19, Y - 15, 0, Y - 18.5], [19, Y - 15, 14, Y + 6]); }
+  if (h.metier === 'mage' && coif !== 'capuche') { trace(c, [['M', -30, Y - 8], ['Q', 0, Y - 19, 30, Y - 8], ['Q', 14, Y - 16, 12, Y - 26], ['Q', 8, Y - 44, 13, Y - 52], ['Q', -4, Y - 48, -12, Y - 26], ['Q', -14, Y - 16, -30, Y - 8]]); vol(c, tenue, 0, Y - 20, 28); trait(c, OR, 3, [-12, Y - 17], [0, Y - 21, 12, Y - 17]); }
+  else if (coif === 'capuche') { trace(c, [['M', -19, Y + 18], ['Q', -27, Y - 20, -3, Y - 28], ['Q', 27, Y - 28, 20, Y + 18], ['Q', 14, Y + 20, 13, Y + 8], ['Q', 19, Y - 15, 0, Y - 17], ['Q', -19, Y - 15, -13, Y + 8], ['Q', -14, Y + 20, -19, Y + 18]]); vol(c, nuance(tenue, -20), 0, Y - 6, 27); trait(c, nuance(tenue, 24), 1.5, [-14, Y + 6], [-19, Y - 15, 0, Y - 18.5], [19, Y - 15, 14, Y + 6]); }
   else if (coif !== 'chauve') {
     if (coif === 'tresses') for (const d of [-1, 1]) for (let i = 0; i < 4; i++) { rond(c, d * (18 + (i % 2)), Y + 7 + i * 7, 5 - i * 0.6, 4.6); vol(c, i === 3 ? '#b3432f' : chev, d * 18, Y + 7 + i * 7, 6, 1.5); }
     trace(c, [['M', -19, Y + 3], ['Q', -25, Y - 25, 1, Y - 26], ['Q', 25, Y - 25, 19, Y + 3], ['Q', 17, Y - 7, 12, Y - 10], ['Q', 5, Y - 7, -2, Y - 13], ['Q', -8, Y - 5, -14, Y - 6], ['Q', -17, Y - 3, -19, Y + 3]]); vol(c, chev, 0, Y - 14, 24);
@@ -420,9 +427,13 @@ export function dessinerMonstre(c, k, x, y, s, t = 0, o = {}) {
   else if (k === 'araignee' || k === 'soie') araignee(c, k, t, o);
   else if (m.troll) troll(c, k, t, o);
   else if (k === 'golem') golem(c, t, o);
+  else if (m.mortvivant && k !== 'spectre') { // un corps habillé, un crâne par-dessus
+    dessinerHeros(c, { id: Math.round(x) % 5, niv: k === 'roi' ? 4 : 1, metier: 'guerrier', app: { peau: 0, cheveux: 6, coiffure: 5, tenue: 5, barbe: 0 } }, 0, 0, 1, { t, regard: -3.4, coup: o.coup, tenue: { squelette: '#5b5648', gardien: '#6b3a34', necromant: '#3c2550', roi: '#241a44' }[k], arme: { type: k === 'necromant' ? 'baton' : k === 'gardien' ? 'hache' : 'epee', qualite: 2, pommeau: 3, etat: 60, metal: 'fer' } }); const Y = -70 + Math.sin((t + (Math.round(x) % 5) * 1.7) * 2.2) * 0.8;
+    trace(c, [['M', -17, Y - 4], ['Q', -18, Y - 21, 0, Y - 21], ['Q', 18, Y - 21, 17, Y - 4], ['Q', 16, Y + 6, 9, Y + 8], ['L', 8, Y + 17], ['L', -8, Y + 17], ['L', -9, Y + 8], ['Q', -16, Y + 6, -17, Y - 4]]); vol(c, '#e4dcc6', -3, Y - 4, 22); for (const d of [-9, 4]) { rond(c, d, Y - 1, 4.8, 5.4); c.fillStyle = '#1a1014'; c.fill(); lueur(c, d, Y - 1, 11, k === 'roi' ? '90,180,255' : k === 'necromant' ? '157,255,90' : '255,170,70', 0.9); } for (const d of [-5, -1, 3]) trait(c, '#3a2c28', 1.2, [d, Y + 10], [d, Y + 16]);
+    if (k === 'roi') { trace(c, [['M', -15, Y - 16], ['L', -18, Y - 34], ['L', -8, Y - 24], ['L', 0, Y - 38], ['L', 8, Y - 24], ['L', 18, Y - 34], ['L', 15, Y - 16]]); metal(c, OR, -15, Y - 30, 15, Y - 16, 1.4); } }
   else if (k === 'dragon' || k === 'dragonnet') dragon(c, k, t, o);
   else if (k === 'bandit') { dessinerHeros(c, { id: Math.round(x) % 5, niv: 1, metier: 'rodeur', app: { peau: Math.round(x) % 4, cheveux: 0, coiffure: 4, tenue: 5, barbe: 0 } }, 0, 0, 1, { t, regard: -3.4, coup: o.coup, tenue: '#4a3440', arme: { type: 'epee', qualite: 1, pommeau: 0, etat: 60, metal: 'fer' } }); const Y = -70 + Math.sin((t + (Math.round(x) % 5) * 1.7) * 2.2) * 1.1; trace(c, [['M', -15, Y + 3], ['Q', -3, Y - 1, 15, Y + 3], ['Q', 14, Y + 13, 3, Y + 19], ['Q', -3, Y + 20, -9, Y + 16], ['Q', -15, Y + 11, -15, Y + 3]]); vol(c, '#7d2a2a', -2, Y + 8, 16, 1.6); }
-  else if (k === 'ombre') {
+  else if (k === 'ombre' || k === 'spectre') {
     c.globalAlpha *= 0.92; lueur(c, 0, -50, 82, '120,95,255', 0.55); const b = Math.sin(t * 2) * 4; c.translate(0, b - 6);
     for (let q = 2; q >= 0; q--) { const d = [['M', -27 - q * 4, 0]]; for (let i = 1; i <= 7; i++) d.push(['L', -27 - q * 4 + i * (54 + q * 8) / 7, (i % 2 ? -13 : 5) + Math.sin(t * 4 + i + q) * 4]); d.push(['C', 46 + q * 4, -62, 20, -98 - q * 4, -2, -98 - q * 5], ['C', -28, -98 - q * 4, -46 - q * 4, -58, -27 - q * 4, 0]); trace(c, d); if (q) { c.fillStyle = `rgba(74,56,150,${0.18})`; c.fill(); } else { const g = c.createLinearGradient(0, -98, 0, 4); g.addColorStop(0, '#40366f'); g.addColorStop(0.5, '#1d1738'); g.addColorStop(1, 'rgba(30,22,60,.15)'); c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(160,140,255,.6)'; c.lineWidth = 1.5; c.stroke(); } }
     for (const d of [-1, 1]) { const q = -52 + Math.sin(t * 2.4 + d) * 5; trait(c, '#30275a', 7, [d * 20 - 4, -52], [d * 38 - 4, -44, d * 41 - 8 - (o.coup || 0) * 14, q - 12]); for (const e of [-5, 0, 5]) trait(c, '#8d7fd0', 2, [d * 41 - 8 - (o.coup || 0) * 14, q - 12], [d * 41 - 8 + e - 4 - (o.coup || 0) * 14, q - 24]); }
@@ -489,8 +500,9 @@ export function decorTaverne(c, h, t, e) {
   const n = Math.min(6, e.heros.length), ec = Math.min(50, 190 / Math.max(1, n)); e.heros.slice(0, 6).forEach((k, i) => dessinerHeros(c, k, 92 + i * ec, h - 9 - (i % 2) * 9, 0.86, { t, arme: e.pieces.find((p) => p.id === k.arme), bouclier: e.pieces.find((p) => p.id === k.bouclier), armure: e.pieces.find((p) => p.id === k.armure) }));
   const v = 0.52 + Math.sin(t * 7) * 0.04; lueur(c, 281, y - 40, 250, '255,135,50', v); braises(c, 281, y - 50, t, 9, 70); lanterne(c, 34, 44, t);
 }
-export const LIEUX = { lisiere: [104, -78, 'La lisière'], route: [150, -40, 'Vieille route'], croc: [66, 70, 'La tanière'], mine: [186, 86, 'La mine'], marais: [236, -52, 'Le marais'], soie: [286, -84, 'Le nid'], pont: [296, 100, 'Le vieux pont'], col: [272, 50, 'Le col'], grotte: [136, 48, 'La grotte'], cretes: [206, 138, 'Les crêtes'], antre: [244, 112, 'L’antre'], galeries: [150, 106, 'Les galeries'] };
-const lieuxVus = (e) => ['lisiere', 'route', 'croc', ...(e.vaincus.croc ? ['mine', 'grotte'] : []), ...(e.vaincus.grumbar ? ['marais', 'soie', 'galeries'] : []), ...(e.vaincus.soie ? ['pont', 'cretes'] : []), ...(e.vaincus.gorm ? ['col', 'antre'] : [])];
+export const BOSS_LIEU = { croc: 'croc', mine: 'grumbar', soie: 'soie', pont: 'gorm', antre: 'dragon', crypte: 'roi' };
+export const LIEUX = { lisiere: [104, -78, 'La lisière'], route: [150, -40, 'Vieille route'], croc: [66, 70, 'La tanière'], mine: [186, 86, 'La mine'], marais: [236, -52, 'Le marais'], soie: [286, -84, 'Le nid'], pont: [296, 100, 'Le vieux pont'], col: [272, 50, 'Le col'], grotte: [136, 48, 'La grotte'], cretes: [206, 138, 'Les crêtes'], antre: [244, 112, 'L’antre'], galeries: [150, 106, 'Les galeries'], cimetiere: [226, 24, 'Le cimetière'], ossuaire: [176, 28, 'L’ossuaire'], crypte: [128, 22, 'La crypte'] };
+export const lieuxVus = (e) => ['lisiere', 'route', 'croc', ...(e.vaincus.croc ? ['mine', 'grotte'] : []), ...(e.vaincus.grumbar ? ['marais', 'soie', 'galeries'] : []), ...(e.vaincus.soie ? ['pont', 'cretes'] : []), ...(e.vaincus.gorm ? ['col', 'antre', 'cimetiere', 'ossuaire', 'crypte'] : [])];
 // La carte est dessinée pour 215 de haut, puis étirée : les lieux s'écartent, les dessins grandissent un peu.
 const surCarte = (k, h) => [LIEUX[k][0], (LIEUX[k][1] < 0 ? 215 + LIEUX[k][1] : LIEUX[k][1]) * h / 215];
 export const lieuxCarte = (e, h) => lieuxVus(e).map((k) => [k, ...surCarte(k, h), LIEUX[k][2]]);
@@ -507,7 +519,7 @@ export function decorCarte(c, h, t, e, choisi) {
   });
   const o = [44, h - 40], vus = lieuxVus(e), chemin = (...l) => { const p = l.filter((k) => !LIEUX[k] || vus.includes(k)).map((k) => (k === 'forge' ? o : P(k))); if (p.length < 2) return; c.beginPath(); p.forEach((q, i) => (i ? c.quadraticCurveTo((p[i - 1][0] + q[0]) / 2 + 10, (p[i - 1][1] + q[1]) / 2 - 7, ...q) : c.moveTo(...q))); c.stroke(); };
   c.strokeStyle = '#8a3b1f'; c.lineWidth = 2.6; c.lineCap = 'round'; c.setLineDash([5, 6]); c.lineDashOffset = -t * 5; chemin('forge', 'lisiere', 'croc'); chemin('forge', 'route', 'mine'); chemin('route', 'marais', 'soie'); chemin('mine', 'pont', 'col'); chemin('lisiere', 'grotte'); chemin('mine', 'cretes', 'antre'); chemin('mine', 'galeries'); c.setLineDash([]);
-  c.textAlign = 'center'; c.font = 'italic 700 12.5px Georgia,serif'; for (const k of vus) { const [x, y] = P(k), boss = ['croc', 'mine', 'soie', 'pont', 'antre'].includes(k), fini = { croc: 'croc', mine: 'grumbar', soie: 'soie', pont: 'gorm', antre: 'dragon' }[k], ok = fini && e.vaincus[fini], r = boss && !ok ? 7 + Math.sin(t * 3) : 5.5; if (boss && !ok) { rond(c, x, y, r + 4); c.strokeStyle = 'rgba(190,40,20,.5)'; c.lineWidth = 2; c.stroke(); } if (k === choisi) { rond(c, x, y, 13 + Math.sin(t * 5) * 1.5); c.strokeStyle = '#7a2b0e'; c.lineWidth = 3; c.stroke(); } rond(c, x, y, r); vol(c, ok ? '#4f9d69' : boss ? '#c23a26' : '#d18a2c', x, y, 8, 1.6); if (ok) trait(c, '#fff', 2, [x - 3, y], [x - 0.6, y + 2.6], [x + 3.2, y - 2.6]); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(245,226,180,.92)'; c.strokeText(LIEUX[k][2], x, y + 19); c.fillStyle = '#43230f'; c.fillText(LIEUX[k][2], x, y + 19); }
+  c.textAlign = 'center'; c.font = 'italic 700 12.5px Georgia,serif'; for (const k of vus) { const [x, y] = P(k), boss = BOSS_LIEU[k], fini = BOSS_LIEU[k], ok = fini && e.vaincus[fini], r = boss && !ok ? 7 + Math.sin(t * 3) : 5.5; if (boss && !ok) { rond(c, x, y, r + 4); c.strokeStyle = 'rgba(190,40,20,.5)'; c.lineWidth = 2; c.stroke(); } if (k === choisi) { rond(c, x, y, 13 + Math.sin(t * 5) * 1.5); c.strokeStyle = '#7a2b0e'; c.lineWidth = 3; c.stroke(); } rond(c, x, y, r); vol(c, ok ? '#4f9d69' : boss ? '#c23a26' : '#d18a2c', x, y, 8, 1.6); if (ok) trait(c, '#fff', 2, [x - 3, y], [x - 0.6, y + 2.6], [x + 3.2, y - 2.6]); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = 'rgba(245,226,180,.92)'; c.strokeText(LIEUX[k][2], x, y + 19); c.fillStyle = '#43230f'; c.fillText(LIEUX[k][2], x, y + 19); }
   for (let i = 0; i < 3; i++) { const p = (t * 0.17 + i / 3) % 1; c.fillStyle = `rgba(90,70,60,${0.4 * (1 - p)})`; rond(c, 34 + Math.sin(p * 5 + i) * 4 + p * 8, h - 66 - p * 26, 2.5 + p * 5); c.fill(); }
 }
 
@@ -536,6 +548,7 @@ export function gros_marteau(c, x, y, rot) { c.save(); c.translate(x, y); c.rota
 function sapin(c, x, y, H, coul, givre) { for (let k = 0; k < 5; k++) { const L = H * (0.27 - k * 0.043), Y = y - k * H * 0.17; trace(c, [['M', x - L, Y], ['Q', x - L * 0.4, Y - H * 0.12, x, Y - H * 0.33], ['Q', x + L * 0.4, Y - H * 0.12, x + L, Y], ['Q', x, Y - H * 0.05, x - L, Y]]); c.fillStyle = coul; c.fill(); if (givre) { trace(c, [['M', x - L * 0.55, Y - H * 0.08], ['Q', x - L * 0.2, Y - H * 0.17, x, Y - H * 0.33], ['Q', x + L * 0.05, Y - H * 0.18, x - L * 0.55, Y - H * 0.08]]); c.fillStyle = givre; c.fill(); } } }
 function crete(c, l, y, amp, coul, g, neigeux) { const p = [[0, y + 200], [0, y]]; for (let i = 0; i <= 12; i++) p.push([i * l / 12, y - (i % 2 ? amp * (0.5 + rnd(i + g) * 0.5) : amp * rnd(i + g) * 0.3)]); p.push([l, y + 200]); poly(c, p); c.fillStyle = coul; c.fill(); if (neigeux) for (let i = 3; i < p.length - 1; i++) if (p[i][1] < p[i - 1][1]) { const [x, Y] = p[i]; poly(c, [[x, Y], [x - 11, Y + 20], [x - 4, Y + 16], [x + 1, Y + 25], [x + 6, Y + 15], [x + 12, Y + 21]]); c.fillStyle = neigeux; c.fill(); } }
 export function decorDonjon(c, l, h, nom, t, sol) {
+  nom = { cimetiere: 'marais', ossuaire: 'mine', crypte: 'mine' }[nom] || nom;
   const ciel = { foret: ['#0b1230', '#24407a', '#5f7fa8'], route: ['#1a1436', '#6a3b62', '#d98a5e'], marais: ['#0a1716', '#1f3f38', '#5d7d58'], pont: ['#0d1430', '#2d4272', '#8a94b8'], col: ['#081028', '#1c4468', '#79b3c4'], mine: ['#0b0913', '#1c1626', '#2f2336'], grotte: ['#060a16', '#10203a', '#1d3a56'], volcan: ['#14060a', '#57191a', '#d8602a'] }[nom], creux = nom === 'mine' || nom === 'grotte';
   calque(c, `d${nom}${Math.round(sol)}`, l, h, (d) => {
     const g = d.createLinearGradient(0, 0, 0, sol); ciel.forEach((q, i) => g.addColorStop(i / 2, q)); d.fillStyle = g; d.fillRect(0, 0, l, h);
@@ -576,8 +589,9 @@ const vues = new Map();
 function vignette(cle, l, h, f) { if (vues.has(cle)) return vues.get(cle); const k = document.createElement('canvas'); k.width = l * 2.5; k.height = h * 2.5; const c = k.getContext('2d'); c.scale(2.5, 2.5); f(c); const u = k.toDataURL(); if (vues.size > 260) vues.clear(); vues.set(cle, u); return u; }
 export const imagePiece = (p) => vignette(`p${p.type}${p.style}${p.metal}${p.qualite}-${p.pommeau}-${p.forme || 0}${p.garniture || 0}${montureDe(p)}${teinteDe(p)}${p.gemme || ''}${p.rune || ''}${p.etat < 35 ? 2 : p.etat < 70 ? 1 : 0}`, 56, 56, (c) => dessinerPiece(c, p, p.type === 'hache' ? 24 : 28, 29, 0.52, p.type === 'epee' ? 0.7 : p.type === 'hache' ? 0.4 : 0));
 export const imageHeros = (h, gris) => vignette(`h${JSON.stringify(h.app)}${h.metier}${h.niv >= 4}${gris ? 1 : 0}`, 60, 64, (c) => { dessinerHeros(c, { ...h, id: 0 }, 30, 92, 0.86, { t: 1 }); if (gris) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(84,88,104,.62)'; c.fillRect(0, 0, 60, 64); } });
-export const imageMonstre = (k, cache) => vignette(`m${k}${cache ? 1 : 0}`, 60, 60, (c) => { const m = MONSTRES[k], haut = k === 'soie' ? 132 : k === 'dragon' || k === 'dragonnet' ? 142 : k === 'golem' ? 108 : m.troll ? 112 : m.gobelin || k === 'ombre' || k === 'bandit' ? 100 : 72; dessinerMonstre(c, k, m.troll ? 33 : k.startsWith('dragon') ? 26 : 32, 56, Math.min(0.62, 54 / haut) / m.taille); if (cache) { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#6b5548'; c.fillRect(0, 0, 60, 60); } });
+export const imageMonstre = (k, cache) => vignette(`m${k}${cache ? 1 : 0}`, 60, 60, (c) => { const m = MONSTRES[k], haut = k === 'soie' ? 132 : k === 'dragon' || k === 'dragonnet' ? 142 : k === 'golem' ? 108 : m.troll ? 112 : m.gobelin || m.mortvivant || k === 'ombre' || k === 'bandit' ? 100 : 72; dessinerMonstre(c, k, m.troll ? 33 : k.startsWith('dragon') ? 26 : 32, 56, Math.min(0.62, 54 / haut) / m.taille); if (cache) { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#6b5548'; c.fillRect(0, 0, 60, 60); } });
 export const imageTresor = (k) => vignette(`r${k}`, 40, 40, (c) => {
+  if (k === 'essence') k = 'foudre';
   if (k === 'gemme') { dessinerGemme(c, 'rubis', 14, 23, 8); dessinerGemme(c, 'saphir', 26, 24, 7.4); dessinerGemme(c, 'emeraude', 20, 14, 7); }
   else if (GEMMES[k]) dessinerGemme(c, k, 20, 20, 9.8);
   else if (RUNES[k]) { lueur(c, 20, 21, 20, RUNES[k].rvb, 0.8); boite(c, 16, 4, 8, 7, 2); vol(c, '#8a5a34', 20, 7, 6, 1.4); rond(c, 20, 23, 12.5); vol(c, nuance(RUNES[k].coul, -70), 20, 23, 13, 1.8); c.save(); c.translate(20, 23.5); c.scale(1.35, 1.35); glyphe(c, k, 0, 0, 1, 1); c.restore(); rond(c, 15, 17, 3, 1.7, -0.6); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill(); }

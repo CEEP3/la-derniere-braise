@@ -25,3 +25,10 @@
 - **Plus dur sans être bouché** (demande du patron humain) : multiplier seulement les monstres bloquait l'histoire sans
   tuer davantage. Le danger vient surtout des chutes, et tout se règle dans `DIFFICULTE` (`js/donnees.js`).
 - **L'agitation des lieux** empêche de répéter sans fin une mission devenue sans risque.
+- **La 3D** (demande du patron humain, qui trouvait les dessins parfois horribles) : elle remplace le choix du début,
+  « 2D ». La fiche promettait des dessins originaux ; on prend des modèles libres CC0 (`modeles/LISEZMOI.md`), jamais
+  d'autre licence, et les pièces forgées restent fabriquées par le code pour garder la personnalisation.
+- **Les dessins restent en secours** : tout téléphone n'aime pas la 3D, et une partie ne doit jamais être perdue.
+- **Three.js rangé dans le dépôt** : pas de service extérieur, et le jeu marche hors ligne.
+- **Le joueur trace, le héros se bat** : les parchemins sont la magie du forgeron. Deux par mission, pour rester un choix.
+- **« Lancer sans dessiner »** existe toujours, un peu plus faible : un geste difficile ne doit bloquer personne.

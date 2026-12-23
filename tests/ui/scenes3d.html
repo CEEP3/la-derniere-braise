@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#111"><div id="b" style="position:relative"><div id="r"></div></div>
+<style>.gl{position:absolute}</style>
+<script type="module">
+// Une scène 3D avec une partie bien remplie. ?s=forge|boutique|taverne|missions|accueil&w=390&h=228&z=1 (montre les zones)&debut=1 (début de partie)
+import * as W from '../../js/monde.js'; import * as S from '../../js/scenes3d.js'; import * as M from '../../js/moteur.js';
+const q = new URLSearchParams(location.search), nom = q.get('s') || 'forge', w = +(q.get('w') || 390), h = +(q.get('h') || 228), b = document.querySelector('#b'), r = document.querySelector('#r'); r.style.cssText = `width:${w}px;height:${h}px`;
+await W.charger(); W.regler({ finesse: 2 }); const e = M.nouvellePartie(7);
+if (!q.get('debut')) { e.vaincus = { croc: 1, grumbar: 1, soie: 1, ...(q.get('tout') ? { gorm: 1 } : {}) }; e.rep = 90; e.or = 900; e.outils = { fourneau: 2, enclume: 1, bac: 1, reserve: 3 }; ['epee', 'hache', 'baton', 'bouclier', 'armure', 'epee', 'bouclier', 'hache', 'baton', 'epee', 'hache', 'bouclier'].forEach((type, i) => { e.fer = e.acier = 20; e.forgees = 0; const p = M.forger(e, { type, style: 'solide', score: 0.4 + i * 0.05, metal: i % 2 ? 'acier' : 'fer', pommeau: i % 10, forme: i % 4, monture: i % 4, teinte: i % 8 }); if (i === 2) p.rune = 'glace'; if (i === 5) p.rune = 'feu'; }); while (e.heros.length < 6) { const x = M.creerHeros(e, 1 + e.heros.length % 5); e.heros.push(x); const p = e.pieces.filter((y) => !y.porteur); M.equiper(e, x.id, 'arme', p.find((y) => ['epee', 'hache', 'baton'].includes(y.type))?.id); if (e.heros.length === 2) M.equiper(e, x.id, 'armure', p.find((y) => y.type === 'armure')?.id); } M.embaucherForgeron(e); e.or = 900; M.embaucher(e); e.or = 700; M.ouvrir(e); }
+const s = S.scene(nom); for (let i = 0; i < 44; i++) s.maj(e, 0.05); S.montrer(nom, b, r, e, 0.033);
+if (q.get('z')) for (const [k, n, x, y, l, H] of S.zones(nom, b, r, e)) { const d = document.createElement('div'); d.textContent = k; d.style.cssText = `position:absolute;z-index:3;border:1px solid #ff0;color:#ff0;font:9px sans-serif;left:${x}px;top:${y}px;width:${l}px;height:${H}px;box-sizing:border-box`; b.append(d); }
+console.log(nom, JSON.stringify(W.infos())); document.title = 'pret';
+</script>

@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 0.5.0 (22/12/2026)
+
+**Le jeu passe en 3D.**
+
+- Forge, boutique, taverne, carte du monde et onze lieux de combat en 3D, avec lumières, ombres et personnages animés.
+- La forge à la main se joue en 3D : le foyer, l'enclume, la cuve.
+- Chaque arme, armure et héros a son image en 3D, dans les boutons comme en combat.
+- « Graphismes » dans les réglages : retour aux dessins simples pour un vieux téléphone. Si la 3D ne marche pas ou
+  s'arrête, le jeu continue tout seul en dessins.
+
+**La magie et le chapitre 3.**
+
+- **Bâton** : forgé comme le reste ; un mage qui le porte lance des sorts, choisis par la rune du bâton.
+- **Sept parchemins**, à fabriquer à la forge et à lancer en mission en traçant leur signe au doigt (deux par mission).
+- **Cimetière, ossuaire et crypte du roi sans nom** : des morts-vivants qui se relèvent, sauf sous l'argent ou la lumière.
+- **Argent**, un troisième métal, pur contre les morts.
+- **Armes éveillées** : une arme qui a beaucoup vaincu gagne un titre et de la force.
+
 ## 0.4.0 (22/12/2026)
 
 **Nouvelle navigation : un écran, une seule chose à faire, sans défiler.**

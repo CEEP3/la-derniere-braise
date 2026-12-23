@@ -38,6 +38,8 @@ const S = {
   coup: () => { souffle(0.09, 700, 0.45); note(120, 0.1, { vers: 60, vol: 0.2 }); },
   frappe: () => { souffle(0.07, 2200, 0.25); note(700, 0.1, { type: 'sine', vol: 0.06 }); },
   brise: () => { souffle(0.3, 3000, 0.4); note(900, 0.3, { vers: 120, type: 'square', vol: 0.06 }); },
+  sort: () => { [440, 660, 990, 1320].forEach((f, i) => note(f, 0.28, { type: 'sine', vol: 0.08, a: i * 0.04, vers: f * 1.5 })); souffle(0.4, 1500, 0.18); },
+  impact: () => { souffle(0.16, 1100, 0.35); note(520, 0.2, { type: 'sine', vers: 140, vol: 0.12 }); },
   peur: () => { note(260, 0.8, { vers: 90, type: 'sawtooth', vol: 0.05 }); },
   tombe: () => note(200, 0.5, { vers: 55, vol: 0.25 }),
   mort: () => [220, 208, 165, 110].forEach((f, i) => note(f, 1.1, { type: 'sine', vol: 0.17, a: i * 0.42, att: 0.05 })),

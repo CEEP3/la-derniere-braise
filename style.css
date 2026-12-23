@@ -86,3 +86,11 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 @media (max-height:600px){#vue{height:88px}.info .petit,.maison,.info:not(:has(button)){display:none}.info{min-height:0}#fenetre{max-height:97dvh}#fenetre.haute{height:97dvh}.tete img{width:62px;height:66px}.avis{margin-bottom:6px}.onglets button{min-height:40px}#bas button{padding:4px 0 5px}#fenetre{padding-top:12px}#fenetre h2{font-size:20px;margin-bottom:4px}#fenetre h3{margin:9px 0 5px}}
 @media (max-width:350px){#haut{gap:3px;padding-left:7px;padding-right:4px;font-size:12.5px}#haut .jour{font-size:14px}.res{padding:3px 6px 3px 3px;gap:2px}.res .ic{width:14px;height:14px}.onglets button{font-size:12.5px}}
 
+
+.gl{position:absolute;z-index:0;pointer-events:none}#scene{z-index:1}#zones{position:relative;z-index:2}#plein canvas{position:relative;z-index:1}#plein canvas.gl{position:absolute;flex:none;z-index:0}#accueil{z-index:2}#charge{min-height:22px}
+.grille.cinq{grid-template-columns:repeat(5,1fr);gap:5px}.grille.cinq .choix{font-size:11.5px;padding:5px 1px}
+.choix.sort{display:flex;align-items:center;gap:7px;text-align:left;padding:7px;font-size:13px}.choix.sort .g{flex:1;min-width:0}.choix.sort .petit{display:block;font-size:12px;line-height:1.25}.choix.sort .prix{color:var(--or);padding:0}.signe{flex:none;filter:drop-shadow(0 0 4px #fff5)}
+.combat .coin{position:absolute;z-index:3;top:calc(env(safe-area-inset-top) + 10px)}.combat .coin.g{left:10px}.combat .coin.d{right:10px}.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.trois .b{padding:10px 4px}.cmd{position:relative;z-index:3}
+.b.magie{background:linear-gradient(#8f86ff,#5b4fd6 55%,#4336b4);box-shadow:inset 0 1px 0 #cfc9ff,0 3px 8px #0007;border-color:#251c70;color:#fff}
+#grimoire{position:absolute;z-index:4;left:10px;right:10px;bottom:150px;background:#2a1c33f2;border:1px solid #6d5a9c;border-radius:15px;padding:12px;max-height:70%;overflow-y:auto;touch-action:pan-y}#grimoire>b{display:block;text-align:center;margin-bottom:8px}#grimoire .choix svg{display:block;margin:0 auto}#grimoire .petit{display:block;font-size:12px;line-height:1.25}#grimoire.bas{background:none;border:0;padding:0}
+@media (max-height:600px){.choix.sort .petit:not(.prix){display:none}#panneau .pages+.note,#panneau .tourne+.note{display:none}.choix.sort .signe{width:28px;height:28px}}

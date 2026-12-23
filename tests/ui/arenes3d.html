@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#111"><div id="b" style="position:relative"><div id="r"></div></div>
+<style>.gl{position:absolute}</style>
+<script type="module">
+// Une arène de combat. ?m=lisiere (mission)&w=390&h=560&n=0 (salle)
+import * as W from '../../js/monde.js'; import * as A from '../../js/arenes3d.js'; import * as M from '../../js/moteur.js'; import { MISSIONS } from '../../js/donnees.js';
+const q = new URLSearchParams(location.search), w = +(q.get('w') || 390), h = +(q.get('h') || 560), b = document.querySelector('#b'), r = document.querySelector('#r'); r.style.cssText = `width:${w}px;height:${h}px`;
+await W.charger(); const e = M.nouvellePartie(5), m = MISSIONS[q.get('m') || 'lisiere'];
+const P = (i, type, o) => ({ id: 900 + i, type, style: 'solide', metal: 'acier', qualite: 3, pommeau: i, forme: i, garniture: i, monture: i, teinte: i, etat: 100, ...o });
+const corps = ['guerrier', 'mage', 'soigneur'].map((metier, i) => ({ id: i + 1, niv: 4 - i, metier, app: { peau: i, cheveux: i * 2, coiffure: i, tenue: i * 2, barbe: 0 } })), eq = [{ arme: P(0, 'epee', { rune: 'feu' }), bouclier: P(1, 'bouclier') , armure: P(2, 'armure') }, { arme: P(3, 'baton', { rune: 'glace' }) }, { arme: P(2, 'hache') }];
+const salles = m.salles, x = { mission: m, voile: q.get('v') ? 5 : 0, heros: corps.map((c, i) => ({ id: c.id, arme: eq[i].arme })), monstres: salles[Math.min(salles.length - 1, +(q.get('n') || 9))].map((k, i) => ({ k, pv: 10, max: 10, chef: false })) };
+const t = A.theatre(b, r, x, corps, (u) => eq[u.id - 1]), o = { entree: 0, marche: 0, voile: x.voile, equipe: (u) => eq[u.id - 1] };
+if (q.get('a')) { t.attaqueH(0, 1); t.trait(1, [0], 'glace'); }
+W.regler({ muet: true }); for (let i = 0; i < +(q.get('i') || 14); i++) t.maj(0.03, o); W.regler({ muet: false }); t.maj(0.01, o);
+console.log(m.decor, JSON.stringify(W.infos()), JSON.stringify([t.placeH(0), t.placeM(0)].map((v) => v.map(Math.round)))); document.title = 'pret';
+</script>

@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#111"><div style="position:relative;display:flex;flex-direction:column;height:100vh"><canvas style="flex:1;width:100%;min-height:0;position:relative;z-index:1"></canvas></div>
+<style>.gl{position:absolute;z-index:0}</style>
+<script type="module">
+// Le geste de forge, arrêté à une étape. ?t=epee&e=chauffe|marteau|trempe|fin&c=3 (coups déjà donnés)
+import * as W from '../../js/monde.js'; import { geste3d } from '../../js/geste3d.js';
+const q = new URLSearchParams(location.search), t = document.querySelector('canvas'), type = q.get('t') || 'epee', etape = q.get('e') || 'marteau', coup = +(q.get('c') || 3);
+await W.charger(); const P = [[0, 8], [0, -6], [0, -20], [0, -33], [0, -46], [0, -14]], g = geste3d(t.parentElement, t, { type, style: 'solide', metal: 'acier', outils: { fourneau: 2 }, marque: { forme: 1, monture: 2, pommeau: 1 } }, P);
+W.regler({ muet: true }); const o = { etape, temp: +(q.get('h') || 0.78), appui: true, av: 0.08 + 0.92 * coup / 6, coup, marteau: 0, plonge: etape === 'fin' ? 0.5 : 0, secousse: 0, approche: 0.7 }; for (let i = 0; i < 50; i++) g.maj(0.03, o); W.regler({ muet: false }); g.maj(0.01, o); console.log(JSON.stringify(g.point(coup)), JSON.stringify(W.infos())); document.title = 'pret';
+</script>
