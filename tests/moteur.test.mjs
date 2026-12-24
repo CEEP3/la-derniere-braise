@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../js/moteur.js';
-import { MISSIONS, MONSTRES, DIFFICULTE, PARCHEMINS, COUT_PARCHEMIN, PARCHEMINS_PAR_MISSION, EVEIL } from '../js/donnees.js';
+import { MISSIONS, MONSTRES, DIFFICULTE, PARCHEMINS, COUT_PARCHEMIN, PARCHEMINS_PAR_MISSION, EVEIL, BOSS, GOUFFRE } from '../js/donnees.js';
 import { noterSigne } from '../js/signe.js';
 import { jouer } from './joueur-robot.mjs';
 
@@ -15,7 +15,7 @@ function guilde(niv = 1, score = 0.5, n = 1) {
   }
   return { e, ids };
 }
-const finir = (e) => { while (!e.expedition.fin) M.avancer(e.expedition); return M.terminer(e); };
+const finir = (e) => { M.derouler(e.expedition); return M.terminer(e); };
 
 test('même graine, même partie', () => {
   const a = jouer({ graine: 9, jours: 8 }).e, b = jouer({ graine: 9, jours: 8 }).e;
@@ -213,4 +213,39 @@ test('le roi sans nom rappelle ses soldats', () => {
 });
 test('une partie 0.4.0 reçoit la magie sans rien perdre', () => {
   const e = M.nouvellePartie(1); e.or = 77; delete e.parchemins; delete e.argent; M.migrer(e); assert.equal(e.or, 77); assert.deepEqual(e.parchemins, M.nouvellePartie(1).parchemins); assert.equal(e.argent, 0); assert.ok(M.verifierPartie(e) !== false);
+});
+
+// --- Lot 4 : chapitre 4, vitrine, gouffre ---
+const heros5 = (n = 3) => { const { e, ids } = guilde(5, 0.95, n); e.outils.reserve = 4; for (const p of e.pieces) p.metal = 'mithril'; return { e, ids }; };
+test('le chapitre 4 s’ouvre avec le roi, le sommet demande aussi le dragon', () => {
+  const e = M.nouvellePartie(1); assert.ok(M.peutForger(e, 'epee', 'mithril')); e.vaincus = { croc: 1, grumbar: 1, soie: 1, gorm: 1, roi: 1 };
+  assert.equal(M.chapitre(e), 4); assert.equal(M.tailleGuilde(e), 8); e.mithril = 5; assert.equal(M.peutForger(e, 'epee', 'mithril'), null);
+  const l = () => M.missions(e).map((m) => m.id); assert.ok(l().includes('nains') && l().includes('aires')); assert.ok(!l().includes('sommet') && !l().includes('gouffre'));
+  e.vaincus.dragon = 1; assert.ok(l().includes('sommet') && l().includes('gouffre')); assert.deepEqual([...BOSS].sort(), Object.keys(MONSTRES).filter((k) => MONSTRES[k].unique).sort());
+});
+test('vaincre Brasenoire rend la dernière lame du grand-père', () => {
+  const { e, ids } = heros5(); Object.assign(e.vaincus, { roi: 1, dragon: 1 }); assert.equal(M.partir(e, 'sommet', ids, 'equilibre'), null); e.expedition.fin = 'victoire';
+  const b = M.terminer(e), p = e.pieces.find((x) => x.legende); assert.ok(p && b.legende === p.nom && p.garde); assert.ok(b.mithril > 0 && e.vaincus.mere); assert.ok(!M.aVendre(e).includes(p));
+});
+test('vitrine : une pièce exposée ne se vend, ne se porte ni ne se refond', () => {
+  const { e, ids } = guilde(1, 0.95); e.fer = 9; e.forgees = 0; const p = M.forger(e, { type: 'hache', style: 'solide', score: 0.99 });
+  assert.ok(M.exposer(e, p.id)); e.outils.vitrine = 1; assert.equal(M.exposer(e, p.id), null);
+  assert.ok(!M.enReserve(e).includes(p) && M.refondre(e, p.id) && M.equiper(e, ids[0], 'arme', p.id)); assert.ok(M.prestigeTotal(e) >= 8);
+  const rep = e.rep; let vu = null; for (let i = 0; i < 40 && !vu; i++) { M.passerNuit(e); vu = e.offre; } assert.ok(e.rep > rep && vu.prix > M.valeur(e, p));
+  const or = e.or; assert.equal(M.accepterOffre(e), vu.prix); assert.equal(e.or, or + vu.prix); assert.ok(!e.pieces.includes(p));
+});
+test('gouffre : on choisit à chaque étage, on garde tout en remontant, la moitié en fuyant', () => {
+  const pret = () => { const x = heros5(); Object.assign(x.e.vaincus, { dragon: 1, roi: 1 }); M.partir(x.e, 'gouffre', x.ids, 'equilibre'); const c = x.e.expedition; for (const h of c.heros) { h.pv = h.max = 9999; h.atk = 500; } return { ...x, c }; };
+  const etage = (c) => { let n = 0; while (!c.decision && !c.fin && n++ < 3000) M.avancer(c); assert.ok(c.decision); };
+  const a = pret(); etage(a.c); assert.deepEqual(M.avancer(a.c), []); assert.ok(!M.retraitePossible(a.c) && !M.parcheminPossible(a.c));
+  for (let i = 0; i < GOUFFRE.palier - 1; i++) { M.descendre(a.c); etage(a.c); } assert.equal(a.c.salle, GOUFFRE.palier - 1); assert.ok(a.c.butin.tresors.length >= 2);
+  const total = a.c.butin.or; M.remonter(a.c); const b = M.terminer(a.e); assert.ok(b.or >= total && b.etage === GOUFFRE.palier && b.record && a.e.gouffre.record === GOUFFRE.palier);
+  const f = pret(); etage(f.c); M.descendre(f.c); const moitie = Math.round(f.c.butin.or / 2); M.sonnerRetraite(f.c); assert.equal(M.terminer(f.e).or, moitie);
+});
+test('gouffre : tout le monde finit par s’arrêter, et le danger est annoncé', () => {
+  const { e, ids } = heros5(); Object.assign(e.vaincus, { dragon: 1 }); const s = M.estimer(e, M.mission(e, 'gouffre'), ids, 'equilibre'); assert.ok(s.etage >= 1 && s.etage < 60, `étage ${s.etage}`);
+  const c = M.creerCombat(e, M.mission(e, 'gouffre'), ids, 'equilibre', 5); let n = 0; while (!c.fin && n++ < 1e5) c.decision ? M.descendre(c) : M.avancer(c); assert.ok(c.fin && c.fin !== 'victoire');
+});
+test('une partie 0.5.0 est complétée pour le lot 4', () => {
+  const e = M.nouvellePartie(1); for (const k of ['mithril', 'offre', 'gouffre']) delete e[k]; delete e.outils.vitrine; M.migrer(e); assert.equal(e.mithril, 0); assert.equal(e.outils.vitrine, 0); assert.ok(Number.isFinite(M.placesPrises(e)));
 });

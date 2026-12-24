@@ -1,7 +1,7 @@
 // Tous les dessins du jeu, faits au canevas 2D (aucune image importée).
 // Principe : chaque volume a un dégradé éclairé d'en haut à gauche et un contour de sa propre teinte. Les décors fixes sont
 // peints une seule fois dans un calque, puis on ajoute par-dessus ce qui bouge (feu, neige, brume, lumière).
-import { TEINTES_MONTURE, montureDe, teinteDe, RARES, GEMMES, RUNES, GARNITURES, APPARENCE, POMMEAUX, QUALITES, MONSTRES, COULEURS_GUILDE, EMBLEMES } from './donnees.js';
+import { TEINTES_MONTURE, montureDe, teinteDe, RARES, GEMMES, RUNES, GARNITURES, APPARENCE, POMMEAUX, QUALITES, MONSTRES, COULEURS_GUILDE, EMBLEMES, BOSS } from './donnees.js';
 
 const TAU = Math.PI * 2;
 const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -105,7 +105,7 @@ export const silhouettes = {
 };
 export const TEINTES = { fer: ['#77706b', '#9198a0', '#a5afb8', '#b6c5d2', '#d3dde4'], acier: ['#5f6a7c', '#7387a3', '#86a0c4', '#94b8e4', '#b5d4ff'],
   os: ['#a99a7c', '#c4b696', '#d6caac', '#e6dcc2', '#f6efda'], obsidienne: ['#26212e', '#302a3c', '#3a3249', '#463b5c', '#574a78'], chitine: ['#46602f', '#567a35', '#67943c', '#79ae44', '#93cf55'],
-  pierre: ['#4c6d6b', '#588280', '#659894', '#74aea8', '#8fcbc3'], dragon: ['#7d2a20', '#982f22', '#b23626', '#cf412b', '#ec5a35'], argent: ['#8f949c', '#aab0ba', '#c4ccd8', '#dfe7f2', '#f6fbff'] };
+  pierre: ['#4c6d6b', '#588280', '#659894', '#74aea8', '#8fcbc3'], dragon: ['#7d2a20', '#982f22', '#b23626', '#cf412b', '#ec5a35'], argent: ['#8f949c', '#aab0ba', '#c4ccd8', '#dfe7f2', '#f6fbff'], mithril: ['#5f8f96', '#6fb0b4', '#7fcfd0', '#96eae4', '#c4fff4'] };
 // Le grain des matériaux rares, posé dans le tracé courant.
 export function grain(c, k, m) {
   if (!RARES[k]) return;
@@ -307,7 +307,7 @@ export function dessinerHeros(c, h, x, y, s, o = {}) {
   c.restore();
 }
 export function dessinerClient(c, cl, x, y, s, t) {
-  const a = cl.allure, noble = cl.type === 'noble', garde = cl.type === 'garde';
+  const a = cl.allure, noble = cl.type === 'noble' || cl.type === 'envoye', garde = cl.type === 'garde';
   dessinerHeros(c, { id: a % 9, niv: noble ? 4 : 1, metier: garde ? 'guerrier' : 'client', app: { peau: a % 5, cheveux: (a >> 3) % 7, coiffure: garde ? 0 : [0, 1, 2, 5, 0, 1][(a >> 2) % 6], tenue: noble ? 3 : garde ? 2 : [1, 4, 0][a % 3], barbe: a % 4 === 1 ? 1 : 0 } }, x, y, s, { t, regard: 1.5 });
   c.save(); c.translate(x, y + Math.sin((t + (a % 9) * 1.7) * 2.2) * 1.1 * s); c.scale(s, s);
   if (garde) { trace(c, [['M', -21, -75], ['Q', -22, -99, 0, -100], ['Q', 22, -99, 21, -75], ['Q', 0, -81, -21, -75]]); metal(c, '#939ca6', -20, -95, 20, -76); trace(c, [['M', -24, -73], ['Q', 0, -82, 24, -73], ['L', 23, -78], ['Q', 0, -87, -23, -78]]); metal(c, '#767f88', -22, 0, 22, 0, 1.4); boite(c, -2, -101, 4, 21, 2); metal(c, OR, -2, 0, 2, 0, 1); }
@@ -426,12 +426,12 @@ export function dessinerMonstre(c, k, x, y, s, t = 0, o = {}) {
   if (k === 'rat' || k === 'loup' || k === 'croc') bete(c, k, t, o);
   else if (k === 'araignee' || k === 'soie') araignee(c, k, t, o);
   else if (m.troll) troll(c, k, t, o);
-  else if (k === 'golem') golem(c, t, o);
+  else if (k === 'golem' || k === 'sentinelle') golem(c, t, o);
   else if (m.mortvivant && k !== 'spectre') { // un corps habillé, un crâne par-dessus
     dessinerHeros(c, { id: Math.round(x) % 5, niv: k === 'roi' ? 4 : 1, metier: 'guerrier', app: { peau: 0, cheveux: 6, coiffure: 5, tenue: 5, barbe: 0 } }, 0, 0, 1, { t, regard: -3.4, coup: o.coup, tenue: { squelette: '#5b5648', gardien: '#6b3a34', necromant: '#3c2550', roi: '#241a44' }[k], arme: { type: k === 'necromant' ? 'baton' : k === 'gardien' ? 'hache' : 'epee', qualite: 2, pommeau: 3, etat: 60, metal: 'fer' } }); const Y = -70 + Math.sin((t + (Math.round(x) % 5) * 1.7) * 2.2) * 0.8;
     trace(c, [['M', -17, Y - 4], ['Q', -18, Y - 21, 0, Y - 21], ['Q', 18, Y - 21, 17, Y - 4], ['Q', 16, Y + 6, 9, Y + 8], ['L', 8, Y + 17], ['L', -8, Y + 17], ['L', -9, Y + 8], ['Q', -16, Y + 6, -17, Y - 4]]); vol(c, '#e4dcc6', -3, Y - 4, 22); for (const d of [-9, 4]) { rond(c, d, Y - 1, 4.8, 5.4); c.fillStyle = '#1a1014'; c.fill(); lueur(c, d, Y - 1, 11, k === 'roi' ? '90,180,255' : k === 'necromant' ? '157,255,90' : '255,170,70', 0.9); } for (const d of [-5, -1, 3]) trait(c, '#3a2c28', 1.2, [d, Y + 10], [d, Y + 16]);
     if (k === 'roi') { trace(c, [['M', -15, Y - 16], ['L', -18, Y - 34], ['L', -8, Y - 24], ['L', 0, Y - 38], ['L', 8, Y - 24], ['L', 18, Y - 34], ['L', 15, Y - 16]]); metal(c, OR, -15, Y - 30, 15, Y - 16, 1.4); } }
-  else if (k === 'dragon' || k === 'dragonnet') dragon(c, k, t, o);
+  else if (k === 'dragon' || k === 'dragonnet' || k === 'wyverne' || k === 'mere') dragon(c, k, t, o);
   else if (k === 'bandit') { dessinerHeros(c, { id: Math.round(x) % 5, niv: 1, metier: 'rodeur', app: { peau: Math.round(x) % 4, cheveux: 0, coiffure: 4, tenue: 5, barbe: 0 } }, 0, 0, 1, { t, regard: -3.4, coup: o.coup, tenue: '#4a3440', arme: { type: 'epee', qualite: 1, pommeau: 0, etat: 60, metal: 'fer' } }); const Y = -70 + Math.sin((t + (Math.round(x) % 5) * 1.7) * 2.2) * 1.1; trace(c, [['M', -15, Y + 3], ['Q', -3, Y - 1, 15, Y + 3], ['Q', 14, Y + 13, 3, Y + 19], ['Q', -3, Y + 20, -9, Y + 16], ['Q', -15, Y + 11, -15, Y + 3]]); vol(c, '#7d2a2a', -2, Y + 8, 16, 1.6); }
   else if (k === 'ombre' || k === 'spectre') {
     c.globalAlpha *= 0.92; lueur(c, 0, -50, 82, '120,95,255', 0.55); const b = Math.sin(t * 2) * 4; c.translate(0, b - 6);
@@ -496,13 +496,15 @@ export function decorTaverne(c, h, t, e) {
     fourneau(d, 212, y, 138, 136, 1); poutre(d, 204, y - 146, 154, 12, '#7b5030'); tonneau(d, 22, y + 2); tonneau(d, 60, y + 2); tonneau(d, 41, y - 43, 0.92); for (let i = 0; i < 4; i++) { const X = 92 + i * 22, Y = h - 122; trait(d, '#8a7a68', 1.3, [X, Y - 10], [X, Y - 4]); boite(d, X - 6, Y - 4, 11, 13, 2); vol(d, '#a5794a', X, Y, 9, 1.4); d.strokeStyle = '#5b3a1c'; d.lineWidth = 2; d.beginPath(); d.arc(X + 6, Y + 2, 4, -1.4, 1.4); d.stroke(); } trait(d, '#4a2f1c', 4, [82, h - 132], [170, h - 132]); vignettage(d, 360, h, 0.6);
   });
   if (e.guilde) banniere(c, e.guilde, 126, 20, 0.92, t); flamme(c, 268, y - 5, 0.75, t + 2); flamme(c, 295, y - 5, 0.75, t + 5); flamme(c, 281, y - 4, 1.2, t);
-  Object.keys(e.vaincus).slice(-3).forEach((k, i, l) => { c.save(); const X = 281 + (i - (l.length - 1) / 2) * 50; c.beginPath(); c.rect(X - 26, 12, 52, y - 158); c.clip(); dessinerMonstre(c, k, X + 3, y - 146 + 9, 0.4 / Math.max(1, MONSTRES[k].taille / 1.6), 0); c.restore(); });
+  // Le mur des trophées : un écusson par boss, vide tant qu'il court encore.
+  BOSS.forEach((k, i) => { const X = 172 + (i % 4) * 47 + (i > 3 ? 23 : 0), Y = 36 + (i > 3 ? 46 : 0), ok = !!e.vaincus[k]; trace(c, [['M', X - 19, Y - 20], ['Q', X, Y - 27, X + 19, Y - 20], ['Q', X + 21, Y + 10, X, Y + 24], ['Q', X - 21, Y + 10, X - 19, Y - 20]]); vol(c, ok ? '#a5713f' : '#3a271c', X, Y, 22, 1.6); if (ok) { c.lineWidth = 2.6; c.strokeStyle = '#ffd06a'; c.stroke(); lueur(c, X, Y, 34, '255,205,120', 0.3); }
+    if (!ok) { c.fillStyle = '#8a6a50'; c.font = '700 20px Georgia,serif'; c.textAlign = 'center'; c.fillText('?', X, Y + 7); return; } c.save(); c.beginPath(); c.rect(X - 23, Y - 30, 46, 50); c.clip(); dessinerMonstre(c, k, X + 2, Y + 24, 0.5 / Math.max(1, MONSTRES[k].taille / 1.4), 0); c.restore(); });
   const n = Math.min(6, e.heros.length), ec = Math.min(50, 190 / Math.max(1, n)); e.heros.slice(0, 6).forEach((k, i) => dessinerHeros(c, k, 92 + i * ec, h - 9 - (i % 2) * 9, 0.86, { t, arme: e.pieces.find((p) => p.id === k.arme), bouclier: e.pieces.find((p) => p.id === k.bouclier), armure: e.pieces.find((p) => p.id === k.armure) }));
   const v = 0.52 + Math.sin(t * 7) * 0.04; lueur(c, 281, y - 40, 250, '255,135,50', v); braises(c, 281, y - 50, t, 9, 70); lanterne(c, 34, 44, t);
 }
-export const BOSS_LIEU = { croc: 'croc', mine: 'grumbar', soie: 'soie', pont: 'gorm', antre: 'dragon', crypte: 'roi' };
-export const LIEUX = { lisiere: [104, -78, 'La lisière'], route: [150, -40, 'Vieille route'], croc: [66, 70, 'La tanière'], mine: [186, 86, 'La mine'], marais: [236, -52, 'Le marais'], soie: [286, -84, 'Le nid'], pont: [296, 100, 'Le vieux pont'], col: [272, 50, 'Le col'], grotte: [136, 48, 'La grotte'], cretes: [206, 138, 'Les crêtes'], antre: [244, 112, 'L’antre'], galeries: [150, 106, 'Les galeries'], cimetiere: [226, 24, 'Le cimetière'], ossuaire: [176, 28, 'L’ossuaire'], crypte: [128, 22, 'La crypte'] };
-export const lieuxVus = (e) => ['lisiere', 'route', 'croc', ...(e.vaincus.croc ? ['mine', 'grotte'] : []), ...(e.vaincus.grumbar ? ['marais', 'soie', 'galeries'] : []), ...(e.vaincus.soie ? ['pont', 'cretes'] : []), ...(e.vaincus.gorm ? ['col', 'antre', 'cimetiere', 'ossuaire', 'crypte'] : [])];
+export const BOSS_LIEU = { croc: 'croc', mine: 'grumbar', soie: 'soie', pont: 'gorm', antre: 'dragon', crypte: 'roi', sommet: 'mere' };
+export const LIEUX = { lisiere: [104, -78, 'La lisière'], route: [150, -40, 'Vieille route'], croc: [66, 70, 'La tanière'], mine: [186, 86, 'La mine'], marais: [236, -52, 'Le marais'], soie: [286, -84, 'Le nid'], pont: [296, 100, 'Le vieux pont'], col: [272, 50, 'Le col'], grotte: [136, 48, 'La grotte'], cretes: [206, 138, 'Les crêtes'], antre: [244, 112, 'L’antre'], galeries: [150, 106, 'Les galeries'], cimetiere: [226, 24, 'Le cimetière'], ossuaire: [176, 28, 'L’ossuaire'], crypte: [128, 22, 'La crypte'], nains: [84, 34, 'Cité engloutie'], aires: [326, 26, 'Les aires'], sommet: [316, 66, 'Le sommet'], gouffre: [262, 82, 'Le gouffre'] };
+export const lieuxVus = (e) => ['lisiere', 'route', 'croc', ...(e.vaincus.croc ? ['mine', 'grotte'] : []), ...(e.vaincus.grumbar ? ['marais', 'soie', 'galeries'] : []), ...(e.vaincus.soie ? ['pont', 'cretes'] : []), ...(e.vaincus.gorm ? ['col', 'antre', 'cimetiere', 'ossuaire', 'crypte'] : []), ...(e.vaincus.roi ? ['nains', 'aires'] : []), ...(e.vaincus.dragon ? ['gouffre'] : []), ...(e.vaincus.roi && e.vaincus.dragon ? ['sommet'] : [])];
 // La carte est dessinée pour 215 de haut, puis étirée : les lieux s'écartent, les dessins grandissent un peu.
 const surCarte = (k, h) => [LIEUX[k][0], (LIEUX[k][1] < 0 ? 215 + LIEUX[k][1] : LIEUX[k][1]) * h / 215];
 export const lieuxCarte = (e, h) => lieuxVus(e).map((k) => [k, ...surCarte(k, h), LIEUX[k][2]]);
@@ -548,7 +550,7 @@ export function gros_marteau(c, x, y, rot) { c.save(); c.translate(x, y); c.rota
 function sapin(c, x, y, H, coul, givre) { for (let k = 0; k < 5; k++) { const L = H * (0.27 - k * 0.043), Y = y - k * H * 0.17; trace(c, [['M', x - L, Y], ['Q', x - L * 0.4, Y - H * 0.12, x, Y - H * 0.33], ['Q', x + L * 0.4, Y - H * 0.12, x + L, Y], ['Q', x, Y - H * 0.05, x - L, Y]]); c.fillStyle = coul; c.fill(); if (givre) { trace(c, [['M', x - L * 0.55, Y - H * 0.08], ['Q', x - L * 0.2, Y - H * 0.17, x, Y - H * 0.33], ['Q', x + L * 0.05, Y - H * 0.18, x - L * 0.55, Y - H * 0.08]]); c.fillStyle = givre; c.fill(); } } }
 function crete(c, l, y, amp, coul, g, neigeux) { const p = [[0, y + 200], [0, y]]; for (let i = 0; i <= 12; i++) p.push([i * l / 12, y - (i % 2 ? amp * (0.5 + rnd(i + g) * 0.5) : amp * rnd(i + g) * 0.3)]); p.push([l, y + 200]); poly(c, p); c.fillStyle = coul; c.fill(); if (neigeux) for (let i = 3; i < p.length - 1; i++) if (p[i][1] < p[i - 1][1]) { const [x, Y] = p[i]; poly(c, [[x, Y], [x - 11, Y + 20], [x - 4, Y + 16], [x + 1, Y + 25], [x + 6, Y + 15], [x + 12, Y + 21]]); c.fillStyle = neigeux; c.fill(); } }
 export function decorDonjon(c, l, h, nom, t, sol) {
-  nom = { cimetiere: 'marais', ossuaire: 'mine', crypte: 'mine' }[nom] || nom;
+  nom = { cimetiere: 'marais', ossuaire: 'mine', crypte: 'mine', nains: 'mine', aires: 'col', sommet: 'volcan', gouffre: 'grotte' }[nom] || nom;
   const ciel = { foret: ['#0b1230', '#24407a', '#5f7fa8'], route: ['#1a1436', '#6a3b62', '#d98a5e'], marais: ['#0a1716', '#1f3f38', '#5d7d58'], pont: ['#0d1430', '#2d4272', '#8a94b8'], col: ['#081028', '#1c4468', '#79b3c4'], mine: ['#0b0913', '#1c1626', '#2f2336'], grotte: ['#060a16', '#10203a', '#1d3a56'], volcan: ['#14060a', '#57191a', '#d8602a'] }[nom], creux = nom === 'mine' || nom === 'grotte';
   calque(c, `d${nom}${Math.round(sol)}`, l, h, (d) => {
     const g = d.createLinearGradient(0, 0, 0, sol); ciel.forEach((q, i) => g.addColorStop(i / 2, q)); d.fillStyle = g; d.fillRect(0, 0, l, h);

@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+
+// La clé de signature vit hors du dépôt (il est public) : construire/apk.sh la monte dans /cle.
+def signature = new Properties()
+def fiche = new File('/cle/signature.properties')
+if (fiche.exists()) fiche.withInputStream { signature.load(it) }
+
+android {
+    namespace 'fr.ceep3.braise'
+    compileSdk 34
+    defaultConfig { applicationId 'fr.ceep3.braise'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+    signingConfigs { braise { if (!signature.isEmpty()) { storeFile new File('/cle', signature.fichier); storePassword signature.motDePasse; keyAlias signature.alias; keyPassword signature.motDePasse } } }
+    buildTypes { release { minifyEnabled false; signingConfig signature.isEmpty() ? signingConfigs.debug : signingConfigs.braise } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

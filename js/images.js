@@ -4,6 +4,7 @@ import { etat, vignette, objet, tourner } from './monde.js';
 import { T } from './monde.js';
 import { fabriquer, tresor } from './pieces3d.js';
 import { heros, monstre, signe } from './gens3d.js';
+import { trophee } from './trophees3d.js';
 
 const VIDE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', faites = new Map(), attente = new Map();
 function image(cle, faire, secours) {
@@ -32,6 +33,7 @@ export const imageHeros = (h, gris) => image(`h${Object.values(h.app).join('.')}
 // En pied, avec son équipement.
 export const imageEnPied = (h, eq, gris) => image(`e${Object.values(h.app).join('.')}-${h.metier}${Math.max(3, h.niv)}${gris ? 'g' : ''}${Object.values(eq).map((p) => (p ? signe(p) : '-')).join('_')}`, () => { const a = heros(h, eq); a.maj(0.3); return vignette(a.racine, { cadre: [[-1, 0, -0.2], [1, 2.4, 0.2]], dir: [0.38, 0.12, 1], marge: 0.94, gris: !!gris }); }, () => D.imageHeros(h, gris));
 export const imageMonstre = (k, cache) => image(`m${k}${cache ? 1 : 0}`, () => { const a = monstre(k); a.maj(0.3); if (a.haut > 3) { const e = 3 / a.haut; a.racine.scale.multiplyScalar(e); } return vignette(a.racine, { dir: [0.45, 0.12, 1], marge: 0.86, ombre: cache ? '#6b5548' : null }); }, () => D.imageMonstre(k, cache));
+export const imageTrophee = (k, vide) => image(`b${vide ? '' : k}`, () => { const g = trophee(k, !vide); g.caler(); return vignette(g, { cadre: [[-0.72, -0.78, 0], [0.72, 0.86, 0.2]], dir: [0.3, 0.08, 1], marge: 1 }); }, () => D.imageMonstre(k, vide));
 export const imageTresor = (k) => image(`r${k}`, () => vignette(tresor(k), { dir: [0.3, 0.35, 1], marge: 0.8 }), () => D.imageTresor(k));
 export const imageTombe = (h) => image(`t${h.id || 0}${h.bougie ? 1 : 0}${h.niv}`, () => { const g = new T.Group(); g.add(objet('cimetiere', h.niv >= 4 ? 'grave_A' : h.niv >= 2 ? 'gravestone' : 'gravemarker_A')); if (h.bougie) g.add(objet('donjon', 'candle_triple', 0.75, 0, 0.7, 0, 1.3)); return vignette(g, { l: 96, h: 116, dir: [0.3, 0.25, 1] }); }, () => D.imageTombe(h));
 export { imageBanniere, imageEmbleme } from './dessin.js';

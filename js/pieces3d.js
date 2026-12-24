@@ -130,7 +130,7 @@ export function tresor(k) {
   const m = metalDe(k, 3);
   if (k === 'os') { const a = maille(cyl(0.085, 0.085, 0.7), m, 0, 0, 0, 0, 0, -0.8); g.add(a); for (const d of [-1, 1]) for (const e of [-1, 1]) g.add(maille(boule(0.13, 1), m, d * 0.27 + e * 0.07, d * 0.25 - e * 0.08, 0)); }
   else if (k === 'dragon' || k === 'chitine') for (const [x, y, z, r] of [[-0.18, 0, 0, 0.5], [0.2, 0.02, 0.08, -0.4], [0, -0.05, 0.2, 0]]) { const o = maille(geo('ecailleG', () => plaquer(vif(relief(forme([['M', -14, -10], ['Q', 0, -19, 14, -10], ['Q', 13, 8, 0, 17], ['Q', -13, 8, -14, -10]], 0.022, 0), 0.05, 0.03)), 0.022)), m, x, y, z, 0.1, 0, r); g.add(o); }
-  else if (k === 'argent' || k === 'fer' || k === 'acier') for (const [x, y, z] of [[-0.24, 0, 0], [0.24, 0, 0], [0, 0.2, 0]]) g.add(maille(geo('lingot', () => { const a = new T.CylinderGeometry(0.16, 0.24, 0.19, 4); a.rotateY(Math.PI / 4); a.scale(1, 1, 1.9); return vif(a); }), m, x, y, z));
+  else if (k === 'argent' || k === 'mithril' || k === 'fer' || k === 'acier') for (const [x, y, z] of [[-0.24, 0, 0], [0.24, 0, 0], [0, 0.2, 0]]) g.add(maille(geo('lingot', () => { const a = new T.CylinderGeometry(0.16, 0.24, 0.19, 4); a.rotateY(Math.PI / 4); a.scale(1, 1, 1.9); return vif(a); }), m, x, y, z));
   else for (const [x, y, z, s] of [[-0.12, 0, 0, 0.34], [0.24, -0.08, 0.1, 0.22], [0.05, -0.16, 0.26, 0.16]]) g.add(maille(geo(`caillou${s}`, () => plaquer(new T.DodecahedronGeometry(s, 0), 0.0145)), m, x, y, z, s * 9, s * 5));
   return g;
 }

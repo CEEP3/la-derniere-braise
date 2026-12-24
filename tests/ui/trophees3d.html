@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#3a2418;display:flex;flex-wrap:wrap">
+<script type="module">
+// Chaque trophée en grand, sur son écusson. ?l=croc,dragon pour n'en voir que quelques-uns.
+import * as W from '../../js/monde.js'; import { MONSTRES } from '../../js/donnees.js'; import * as V from '../../js/images.js';
+const q = new URLSearchParams(location.search); await W.charger();
+const l = q.get('l')?.split(',') || Object.keys(MONSTRES).filter((k) => MONSTRES[k].unique);
+document.body.innerHTML += [...l.map((k) => V.balise(V.imageTrophee(k), 224)), V.balise(V.imageTrophee('croc', true), 224)].join('');
+for (let i = 0; i < 40; i++) V.avancerImages(500); document.title = 'pret';
+</script>

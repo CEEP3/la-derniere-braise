@@ -1,0 +1,8 @@
+<resources>
+    <color name="nuit">#1D1213</color>
+    <style name="Braise" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nuit</item>
+        <item name="android:statusBarColor">@color/nuit</item>
+        <item name="android:navigationBarColor">@color/nuit</item>
+    </style>
+</resources>
