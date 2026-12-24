@@ -93,7 +93,7 @@ export const OUTILS = {
   enclume: { nom: 'Enclume', effet: 'Les coups de marteau pardonnent davantage', prix: [50, 140, 320] },
   bac: { nom: 'Bac de trempe', effet: 'La trempe est plus facile à réussir', prix: [40, 110, 260] },
   reserve: { nom: 'Réserve', effet: 'Cinq places de plus', prix: [45, 120, 280, 700] },
-  vitrine: { nom: 'Vitrine', effet: 'Une pièce de plus à exposer', prix: [250, 600, 1400] },
+  vitrine: { nom: 'Vitrine', effet: 'Une pièce de plus à exposer', prix: [350, 1500, 4000] },
 };
 export const PIECES_PAR_JOUR = 3;
 export const PLACES = 12;

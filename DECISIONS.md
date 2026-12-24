@@ -32,3 +32,11 @@
 - **Three.js rangé dans le dépôt** : pas de service extérieur, et le jeu marche hors ligne.
 - **Le joueur trace, le héros se bat** : les parchemins sont la magie du forgeron. Deux par mission, pour rester un choix.
 - **« Lancer sans dessiner »** existe toujours, un peu plus faible : un geste difficile ne doit bloquer personne.
+- **Des trophées en vrai volume** (demande du patron humain, qui les voyait mal) : la tête du monstre, sur un grand
+  écusson au mur, plutôt qu'un petit objet sur la cheminée. Un écusson « ? » montre ce qui reste à vaincre.
+- **Le gouffre fait choisir, pas calculer** : remonter garde tout, fuir garde la moitié de l'or, tomber perd tout.
+- **Une pièce exposée ne se porte plus** : la vitrine est un vrai choix entre la gloire et le combat.
+- **Le compte est facultatif et ne sert qu'à transporter la partie** : aucun classement, donc rien à protéger de la
+  triche. Chaque envoi cite la version qu'il remplace (`marque`), pour ne jamais écraser une partie en silence.
+- **L'appli Android ouvre le jeu en ligne** au lieu d'en embarquer une copie : toujours à jour, 45 Ko, et hors ligne après
+  la première ouverture grâce au service worker. La clé de signature reste hors du dépôt, qui est public.

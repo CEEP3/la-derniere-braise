@@ -1,2 +1,8 @@
 node_modules/
 tests/ui/captures/
+android/.gradle/
+android/build/
+android/app/build/
+*.keystore
+*.jks
+signature.properties

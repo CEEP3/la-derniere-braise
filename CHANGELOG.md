@@ -1,5 +1,27 @@
 # Journal des versions
 
+## 0.6.0 (24/12/2026)
+
+**Le chapitre 4 et la fin de l'histoire.**
+
+- **La cité engloutie, les aires et le sommet de Brasenoire** : sentinelles de cuivre, wyvernes et la grande dragonne.
+- **Mithril**, un quatrième métal, léger et presque inusable.
+- **Le gouffre sans fond** : un donjon sans fin. À chaque étage, descendre encore ou remonter avec le butin.
+- **La dernière lame du grand-père**, pour qui ira au bout.
+
+**La taverne et la boutique.**
+
+- **Le mur des trophées** : chaque boss vaincu a sa tête sur un grand écusson, bien visible ; l'onglet Souvenirs s'en
+  approche et ouvre la salle des trophées (qui, quel jour).
+- **La vitrine** : exposer ses plus belles pièces attire des clients, de la réputation et des collectionneurs.
+- Un nouveau client, l'envoyé du roi.
+
+**Jouer sur plusieurs appareils.**
+
+- **Compte joueur du studio** (facultatif) : la partie suit d'un téléphone à l'autre. Si deux parties diffèrent, le jeu
+  demande laquelle garder.
+- **Appli Android** à télécharger dans le menu, onglet « Installer ».
+
 ## 0.5.0 (22/12/2026)
 
 **Le jeu passe en 3D.**

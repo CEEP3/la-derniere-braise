@@ -14,8 +14,8 @@ missions. La mort est définitive, et chaque arme comme chaque héros a un livre
 
 Chaque lieu a ses onglets, et son décor se touche. Un écran ne montre qu'une chose à faire, sans défiler.
 
-Lots 1 à 3 (chapitres 1 à 3) : 5 objets, 3 métaux, magie, apprentis, commandes, niveaux 1 à 5, mentors, boss.
-La suite est dans la proposition
+Lots 1 à 4 (chapitres 1 à 4) : 5 objets, 4 métaux, magie, apprentis, commandes, vitrine, niveaux 1 à 5, mentors, sept
+boss et un donjon sans fin. Tout vient de la proposition
 `propositions/2026-12-22-forge-et-guilde.md` du dépôt Studio.
 
 ## Technique
@@ -34,6 +34,10 @@ Kay Lousberg (KayKit) et de Quaternius : voir `modeles/LISEZMOI.md`. Sons, armes
 | `js/monde.js` | Le moteur 3D : chargement, lumières, qualité adaptée au téléphone. |
 | `js/scenes3d.js`, `js/arenes3d.js`, `js/geste3d.js` | Les lieux, les combats et la forge en 3D. |
 | `js/gens3d.js`, `js/pieces3d.js`, `js/images.js` | Les personnages, les pièces forgées et leurs images. |
+| `js/trophees3d.js` | Les têtes des boss au mur de la taverne. |
+| `js/nuage.js` | Le compte joueur (facultatif) : la partie sur PocketBase. |
+| `serveur/pb_migrations/` | La collection `braise_parties`, copiée par le déployeur dans PocketBase. |
+| `android/`, `construire/apk.sh` | L'appli Android : `./construire/apk.sh` refait `la-derniere-braise.apk` (clé hors dépôt). |
 | `js/dessin.js`, `js/son.js` | Les dessins de secours, les sons et la musique. |
 | `construire/` | Refaire Three.js et les modèles allégés (rarement utile). |
 
@@ -46,6 +50,8 @@ npm run bilan    # tableau détaillé de l'équilibre
 
 `tests/ui/parcours.mjs` joue dans Chromium en taille téléphone (Playwright, jeu servi sur `ADRESSE`).
 `tests/ui/trois-d.mjs` fait de même avec la 3D (`SAUTE=1` sans la forge, `LONG=1` avec crypte et antre).
+`tests/ui/lot4.mjs` : chapitre 4, vitrine, trophées, gouffre, et compte joueur avec `COMPTE=1` (PocketBase d'essai
+servi sur `../pb/`).
 `tests/ui/icones.mjs` refabrique les icônes ; `tests/ui/galerie.html` montre tous les dessins sur une page.
 
 ## Sur le serveur
