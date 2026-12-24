@@ -100,3 +100,4 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 @media (max-width:350px){#haut.plein{gap:2px;font-size:11.5px}#haut.plein .res{padding:3px 4px 3px 2px;gap:1px}#haut.plein .res .ic{width:13px;height:13px}#haut.plein .lien{padding:0 2px!important}}
 .carte .gains{display:flex;flex-wrap:wrap;gap:4px}.carte .gains .et{margin:0;font-size:12px;padding:2px 7px}.carte .texte{margin:4px 0 6px}
 #pseudo,#mdp{margin-top:7px}
+@media (max-height:600px){.carte #panneau{height:238px}}
