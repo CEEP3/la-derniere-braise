@@ -12,6 +12,7 @@ export const METAUX = {
   fer: { nom: 'Fer', de: 'en fer', force: 1, prix: 1, usure: 1 },
   acier: { nom: 'Acier', de: 'en acier', force: 1.32, prix: 1.65, usure: 0.7, apres: 'grumbar', annonce: 'Après Grumbar' },
   argent: { nom: 'Argent', de: 'en argent', force: 1.48, prix: 2.3, usure: 0.75, pur: 1.3, apres: 'gorm', annonce: 'Après Gorm', effet: 'fléau des morts-vivants, les empêche de se relever' },
+  mithril: { nom: 'Mithril', de: 'en mithril', force: 1.72, prix: 3.1, usure: 0.45, vit: 1, apres: 'roi', annonce: 'Après le roi sans nom', effet: 'léger comme une plume, agit plus vite et ne s’use presque pas' },
 };
 
 // Matériaux rapportés de quête. Une pièce demande 2 matériaux, plus la moitié du fer habituel.
@@ -43,7 +44,7 @@ export const RUNES = {
 };
 export const PRIX_RUNE = 30;
 export const RIPOSTE = 0.2;
-export const TRESORS = { ...RARES, ...GEMMES, ...Object.fromEntries(Object.entries(RUNES).map(([k, x]) => [k, { ...x, nom: `Essence ${x.de}` }])), gemme: { nom: 'Gemme au hasard' }, essence: { nom: 'Essence au hasard' }, argent: { nom: 'Argent' } };
+export const TRESORS = { ...RARES, ...GEMMES, ...Object.fromEntries(Object.entries(RUNES).map(([k, x]) => [k, { ...x, nom: `Essence ${x.de}` }])), gemme: { nom: 'Gemme au hasard' }, essence: { nom: 'Essence au hasard' }, argent: { nom: 'Argent' }, mithril: { nom: 'Mithril' } };
 export const HASARDS = { gemme: ['rubis', 'saphir', 'emeraude', 'amethyste'], essence: ['feu', 'foudre', 'poison', 'glace', 'tenebres'] };
 
 export const QUALITES = [
@@ -91,7 +92,8 @@ export const OUTILS = {
   fourneau: { nom: 'Fourneau', effet: 'Une pièce de plus par jour, chauffe plus facile', prix: [70, 180, 400] },
   enclume: { nom: 'Enclume', effet: 'Les coups de marteau pardonnent davantage', prix: [50, 140, 320] },
   bac: { nom: 'Bac de trempe', effet: 'La trempe est plus facile à réussir', prix: [40, 110, 260] },
-  reserve: { nom: 'Réserve', effet: 'Cinq places de plus', prix: [45, 120, 280] },
+  reserve: { nom: 'Réserve', effet: 'Cinq places de plus', prix: [45, 120, 280, 700] },
+  vitrine: { nom: 'Vitrine', effet: 'Une pièce de plus à exposer', prix: [250, 600, 1400] },
 };
 export const PIECES_PAR_JOUR = 3;
 export const PLACES = 12;
@@ -101,6 +103,7 @@ export const DENREES = {
   fer: { nom: 'Fer', prix: 16, lot: 4, place: 4 },
   acier: { nom: 'Acier', prix: 34, lot: 4, place: 4, apres: 'grumbar' },
   argent: { nom: 'Argent', prix: 64, lot: 4, place: 4, apres: 'gorm' },
+  mithril: { nom: 'Mithril', prix: 130, lot: 4, place: 4, apres: 'roi' },
   vivres: { nom: 'Vivres', prix: 8, lot: 4, place: 4 },
   boissons: { nom: 'Boissons', prix: 10, lot: 4, place: 4 },
   potions: { nom: 'Potion', prix: 18, lot: 1, place: 2 },
@@ -123,6 +126,8 @@ export const CLIENTS = {
 
 CLIENTS.erudit = { nom: 'Érudit', budget: [45, 130], tol: 1.35, qmin: 1, rep: 8, veut: { baton: 5, epee: 1 },
   dit: ['La tour cherche {o}. Sentez-vous cette braise ?', 'Mes élèves cassent tout. Il me faut {o}.', 'Je paie bien pour {o} qui vibre un peu.'] };
+CLIENTS.envoye = { nom: 'Envoyé du roi', budget: [330, 720], tol: 1.6, qmin: 3, rep: 400, veut: { epee: 4, armure: 4, bouclier: 2, hache: 2, baton: 2 },
+  dit: ['Sa Majesté veut {o}. Le meilleur, bien sûr.', 'On m’a dit de ne rentrer qu’avec {o}. J’ai de quoi payer.', 'La cour ne jure que par votre poinçon. Montrez-moi {o}.'] };
 
 export const RUMEURS = [
   { texte: 'Rien de neuf sur les routes.', objet: null },
@@ -140,7 +145,7 @@ export const AFFLUENCES = {
   marche: { nom: 'Jour de marché', clients: 2.3, poids: 1, bourse: 1.2, presage: 'un grand jour de marché !', constat: 'Jour de marché : tout le bourg est là !' },
 };
 export const PRESAGE_JUSTE = 0.75;
-export const CLIENTS_MAX = 14;
+export const CLIENTS_MAX = 16;
 
 export const PALIERS = [
   { rep: 0, nom: 'Vieille échoppe', clients: 3 },
@@ -148,7 +153,13 @@ export const PALIERS = [
   { rep: 60, nom: 'Bonne boutique', clients: 5 },
   { rep: 130, nom: 'Boutique réputée', clients: 6 },
   { rep: 250, nom: 'Fierté du bourg', clients: 7 },
+  { rep: 450, nom: 'Grande maison', clients: 8 },
+  { rep: 900, nom: 'Forge royale', clients: 9 },
 ];
+// La vitrine : on y expose ses plus belles pièces, sans les vendre. Leur prestige attire du monde et de la réputation.
+// `clients` : part de clients en plus par point de prestige ; `rep` : points de prestige pour 1 de réputation par nuit.
+export const VITRINE = { rep: 150, clients: 0.012, parRep: 6, chance: 0.18, offre: [1.3, 2.0],
+  noms: ['La comtesse de Vauclair', 'Le vieux duc Osric', 'Un marchand des îles', 'Maître Alcuin, collectionneur', 'L’ambassadrice du Sud', 'Dame Ysoline'] };
 
 // --- La guilde ---
 export const METIERS = {
@@ -185,10 +196,10 @@ export const DIFFICULTE = { pv: 1.16, atk: 1.23, agonie: 2, secours: 0.25, conva
 export const MENACES = ['', 'Sur ses gardes', 'Agité', 'Infesté'];
 export const PV_NIVEAU = 7;
 export const ATK_NIVEAU = 2;
-export const TAILLE_GUILDE = [4, 6, 7]; // aux chapitres 1, 2 et 3
-export const TAILLE_EQUIPE = [2, 3, 3];
+export const TAILLE_GUILDE = [4, 6, 7, 8]; // aux chapitres 1 à 4
+export const TAILLE_EQUIPE = [2, 3, 3, 3];
 export const NIVEAU_MENTOR = 4;
-export const PRIX_RECRUE = [22, 60, 140];
+export const PRIX_RECRUE = [22, 60, 140, 340];
 
 export const CELLIER = {
   repas: { nom: 'Repas chaud', vivres: 2, boissons: 0, effet: 'rend la moitié des points de vie' },
@@ -197,7 +208,7 @@ export const CELLIER = {
 };
 
 // Titre gagné au niveau 5, selon le monstre le plus souvent vaincu.
-export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobelin: 'Fléau des gobelins', brute: 'Brise-Brutes', ombre: 'Chasse-Ombres', araignee: 'Tranche-Toile', bandit: 'Justice des routes', trollin: 'Brise-Trolls', golem: 'Brise-Cristal', dragonnet: 'Chasse-Dragons', squelette: 'Fossoyeur', gardien: 'Brise-Tombes', spectre: 'Chasse-Spectres', necromant: 'Tueur de Nécromants' };
+export const TITRES = { rat: 'Terreur des rats', loup: 'Fléau des loups', gobelin: 'Fléau des gobelins', brute: 'Brise-Brutes', ombre: 'Chasse-Ombres', araignee: 'Tranche-Toile', bandit: 'Justice des routes', trollin: 'Brise-Trolls', golem: 'Brise-Cristal', dragonnet: 'Chasse-Dragons', squelette: 'Fossoyeur', gardien: 'Brise-Tombes', spectre: 'Chasse-Spectres', necromant: 'Tueur de Nécromants', sentinelle: 'Brise-Rouages', wyverne: 'Coupe-Ailes' };
 
 // --- Commandes et apprentis ---
 export const COMMANDES = { rep: 20, max: 2, chance: 0.6, prime: 1.5, repGain: 5, repPerte: 6,
@@ -229,7 +240,7 @@ export const MONSTRES = {
   brute: { nom: 'Brute gobeline', le: 'une brute gobeline', pv: 42, atk: 12, vit: 7, def: 2, taille: 1.15, gobelin: true, desc: 'Lente, mais une armure grossière ne suffit pas contre elle.' },
   ombre: { nom: 'Ombre des galeries', le: 'une ombre des galeries', pv: 34, atk: 12, vit: 11, def: 1, taille: 1.05, peur: true, desc: 'Le froid qui la précède glace les plus solides.' },
   croc: { nom: 'Vieux-Croc', le: 'Vieux-Croc', pv: 96, atk: 12, vit: 12, def: 1, taille: 1.6, peur: true, unique: true, pouvoir: 'Son hurlement effraie toute l’équipe.', desc: 'Le grand loup blanc que trois villages n’ont jamais réussi à chasser.' },
-  grumbar: { nom: 'Grumbar, roi gobelin', le: 'Grumbar', pv: 180, atk: 16, vit: 9, def: 3, taille: 1.7, peur: true, unique: true, gobelin: true, pouvoir: 'Enrage quand il a perdu la moitié de sa vie.', desc: 'Il a volé la première enclume de ton grand-père, et en a fait son trône.' },
+  grumbar: { nom: 'Grumbar, roi gobelin', le: 'Grumbar', pv: 180, atk: 16, vit: 9, def: 3, taille: 1.7, peur: true, unique: true, rage: true, gobelin: true, pouvoir: 'Enrage quand il a perdu la moitié de sa vie.', desc: 'Il a volé la première enclume de ton grand-père, et en a fait son trône.' },
 };
 
 Object.assign(MONSTRES, {
@@ -253,9 +264,15 @@ Object.assign(MONSTRES, {
   necromant: { nom: 'Nécromant', le: 'un nécromant', pv: 92, atk: 26, vit: 10, def: 3, taille: 1.05, mortvivant: true, magique: true, desc: 'Ses sorts traversent les boucliers.' },
   roi: { nom: 'Le roi sans nom', le: 'le roi sans nom', pv: 760, atk: 32, vit: 9, def: 6, taille: 1.85, mortvivant: true, peur: true, unique: true, pouvoir: 'Rappelle ses soldats du sol, encore et encore.', desc: 'On a effacé son nom de chaque pierre. Il attend que quelqu’un le lui rende.' },
 });
+// Chapitre 4 : les machines des nains et la dernière dragonne.
+Object.assign(MONSTRES, {
+  sentinelle: { nom: 'Sentinelle naine', le: 'une sentinelle naine', pv: 150, atk: 33, vit: 7, def: 9, taille: 1.2, desc: 'Une machine de cuivre qui garde une porte dont plus personne n’a la clé.' },
+  wyverne: { nom: 'Wyverne', le: 'une wyverne', pv: 126, atk: 34, vit: 13, def: 4, taille: 1, venin: true, desc: 'Plus fine qu’un dragon, plus rapide, et son dard est empoisonné.' },
+  mere: { nom: 'Brasenoire, la mère des dragons', le: 'Brasenoire', pv: 1500, atk: 45, vit: 10, def: 8, taille: 1.8, peur: true, souffle: true, rage: true, unique: true, pouvoir: 'Son souffle brûle toute l’équipe, et la moitié de sa vie perdue la rend folle.', desc: 'Cendrefeu n’était que son dernier petit. Elle, elle a connu ton grand-père.' },
+});
 // Forces et faiblesses face aux runes.
 for (const [k, craint, resiste] of [['loup', 'feu'], ['croc', 'feu', 'glace'], ['gobelin', 'poison'], ['brute', 'poison'], ['grumbar', 'poison'], ['ombre', 'foudre', 'tenebres'], ['araignee', 'feu', 'poison'], ['soie', 'feu', 'poison'],
-  ['trollin', 'feu'], ['gorm', 'feu', 'glace'], ['golem', 'foudre', 'poison'], ['dragonnet', 'glace', 'feu'], ['dragon', 'glace', 'feu'], ['bandit', 'tenebres'], ['squelette', 'lumiere', 'poison'], ['spectre', 'lumiere', 'tenebres'], ['gardien', 'lumiere', 'poison'], ['necromant', 'lumiere', 'tenebres'], ['roi', 'lumiere', 'tenebres']]) Object.assign(MONSTRES[k], { craint, resiste });
+  ['trollin', 'feu'], ['gorm', 'feu', 'glace'], ['golem', 'foudre', 'poison'], ['dragonnet', 'glace', 'feu'], ['dragon', 'glace', 'feu'], ['bandit', 'tenebres'], ['squelette', 'lumiere', 'poison'], ['spectre', 'lumiere', 'tenebres'], ['gardien', 'lumiere', 'poison'], ['necromant', 'lumiere', 'tenebres'], ['roi', 'lumiere', 'tenebres'], ['sentinelle', 'foudre', 'poison'], ['wyverne', 'foudre', 'poison'], ['mere', 'glace', 'feu']]) Object.assign(MONSTRES[k], { craint, resiste });
 
 export const MISSIONS = {
   lisiere: { nom: 'La lisière', lieu: 'à la lisière', decor: 'foret', salles: [['rat'], ['rat', 'rat'], ['loup']], or: [9, 15], rep: 1, fer: [1, 3], mortel: false, xp: 1, plafond: 2,
@@ -294,6 +311,19 @@ Object.assign(MISSIONS, {
   crypte: { nom: 'La crypte du roi sans nom', lieu: 'dans la crypte du roi sans nom', decor: 'crypte', sombre: true, salles: [['gardien', 'spectre'], ['gardien', 'necromant'], ['roi']], or: [760, 880], rep: 140, fer: [0, 0], argent: [14, 18], mortel: true, xp: 3, unique: 'roi', niveau: 5, apres: 'gorm',
     texte: 'Il se rassoit sur son trône chaque nuit. De la lumière, de l’argent, et beaucoup de courage.' },
 });
+Object.assign(MISSIONS, {
+  nains: { nom: 'La cité engloutie', lieu: 'dans la cité engloutie', decor: 'nains', sombre: true, salles: [['sentinelle'], ['golem', 'sentinelle'], ['sentinelle', 'sentinelle']], or: [330, 420], rep: 22, fer: [0, 0], mithril: [3, 6], mortel: true, xp: 2, apres: 'roi',
+    texte: 'Le roi, avant de se rendormir, a montré une porte. Derrière, les forges des nains tournent encore.' },
+  aires: { nom: 'Les aires du Nord', lieu: 'dans les aires du Nord', decor: 'aires', salles: [['wyverne'], ['dragonnet', 'wyverne'], ['wyverne', 'wyverne']], or: [360, 460], rep: 24, fer: [0, 0], mithril: [1, 3], mortel: true, xp: 2, apres: 'roi',
+    texte: 'Des nids grands comme des granges, au bord du vide. Les wyvernes n’aiment pas la foudre.' },
+  sommet: { nom: 'Le sommet de Brasenoire', lieu: 'au sommet de Brasenoire', decor: 'sommet', salles: [['sentinelle', 'wyverne'], ['wyverne', 'wyverne'], ['mere']], or: [1800, 2200], rep: 300, fer: [0, 0], mithril: [16, 20], mortel: true, xp: 3, unique: 'mere', niveau: 5, apres: ['roi', 'dragon'],
+    texte: 'Ton grand-père y est monté une fois, avec sa meilleure lame. Il en est redescendu sans.' },
+  gouffre: { nom: 'Le gouffre sans fond', lieu: 'dans le gouffre sans fond', decor: 'gouffre', sombre: true, sansfin: true, salles: [['squelette', 'gobelin'], ['trollin', 'golem'], ['dragonnet', 'gardien']], or: [60, 60], rep: 6, fer: [0, 0], mortel: true, xp: 2, apres: 'dragon',
+    texte: 'Sous l’antre du dragon, un puits. À chaque étage, choisis : descendre encore, ou remonter avec le butin.' },
+});
+// Le gouffre : les étages se génèrent, de plus en plus durs. Tous les `palier` étages, un gardien, un vrai trésor, et on souffle un peu.
+export const GOUFFRE = { palier: 5, pv: 0.075, atk: 0.05, soin: 0.14, or: [45, 24], rep: 3, gardien: { pv: 2.1, atk: 1.25 }, tresor: 0.4,
+  troupes: [[0, ['gobelin', 'brute', 'ombre', 'araignee', 'bandit', 'squelette']], [3, ['trollin', 'golem', 'squelette', 'spectre', 'dragonnet', 'bandit']], [7, ['gardien', 'necromant', 'dragonnet', 'golem', 'spectre', 'wyverne']], [12, ['gardien', 'necromant', 'wyverne', 'sentinelle']]] };
 // Ce que chaque mission peut rapporter : [trésor, minimum, maximum, chance].
 for (const [k, l] of Object.entries({
   route: [['essence', 1, 1, 0.3], ['gemme', 1, 1, 0.15]], croc: [['os', 4, 4, 1], ['glace', 1, 1, 1]], mine: [['feu', 2, 2, 1], ['rubis', 1, 1, 1]], grotte: [['gemme', 1, 2, 1], ['diamant', 1, 1, 0.2]],
@@ -301,6 +331,7 @@ for (const [k, l] of Object.entries({
   pont: [['pierre', 4, 4, 1], ['foudre', 2, 2, 1]], col: [['pierre', 1, 2, 0.7], ['os', 1, 2, 0.5], ['glace', 1, 1, 0.35], ['foudre', 1, 1, 0.35]],
   cretes: [['dragon', 1, 2, 0.8], ['feu', 1, 1, 0.4]], antre: [['dragon', 8, 8, 1], ['feu', 3, 3, 1], ['diamant', 2, 2, 1]],
   cimetiere: [['lumiere', 1, 1, 0.55], ['tenebres', 1, 1, 0.35]], ossuaire: [['lumiere', 1, 2, 0.6], ['os', 1, 3, 0.6], ['diamant', 1, 1, 0.15]], crypte: [['lumiere', 4, 4, 1], ['amethyste', 2, 2, 1], ['diamant', 1, 1, 1]],
+  nains: [['foudre', 1, 1, 0.5], ['gemme', 1, 2, 0.8], ['diamant', 1, 1, 0.3]], aires: [['dragon', 1, 3, 0.8], ['glace', 1, 2, 0.5], ['pierre', 1, 2, 0.4]], sommet: [['dragon', 12, 12, 1], ['lumiere', 2, 2, 1], ['diamant', 3, 3, 1]], gouffre: [['gemme', 1, 1, 0.4], ['essence', 1, 1, 0.4], ['diamant', 1, 1, 0.1]],
 })) MISSIONS[k].tresor = l;
 
 export const CONSIGNES = {
@@ -330,5 +361,8 @@ export const PARCHEMINS_PAR_MISSION = 2;
 export const RELEVE = 0.35; // chance qu'un mort-vivant se relève, avec 40 % de sa vie
 // Une arme s'éveille selon ses victoires : elle gagne un titre et de la force à chaque palier.
 export const EVEIL = { paliers: [12, 30, 60], force: 0.07, noms: ['', 'éveillée', 'ardente', 'légendaire'], nomsM: ['', 'éveillé', 'ardent', 'légendaire'] };
-export const FLEAUX = { rat: 'des rats', loup: 'des loups', croc: 'des loups', gobelin: 'des gobelins', brute: 'des gobelins', grumbar: 'des rois', ombre: 'des ombres', araignee: 'des toiles', soie: 'des toiles', bandit: 'des bandits', trollin: 'des trolls', gorm: 'des trolls', golem: 'du cristal', dragonnet: 'des dragons', dragon: 'des dragons', squelette: 'des tombes', spectre: 'des spectres', gardien: 'des tombes', necromant: 'des nécromants', roi: 'des rois' };
+export const FLEAUX = { rat: 'des rats', loup: 'des loups', croc: 'des loups', gobelin: 'des gobelins', brute: 'des gobelins', grumbar: 'des rois', ombre: 'des ombres', araignee: 'des toiles', soie: 'des toiles', bandit: 'des bandits', trollin: 'des trolls', gorm: 'des trolls', golem: 'du cristal', dragonnet: 'des dragons', dragon: 'des dragons', squelette: 'des tombes', spectre: 'des spectres', gardien: 'des tombes', necromant: 'des nécromants', roi: 'des rois', sentinelle: 'des rouages', wyverne: 'des dragons', mere: 'des dragons' };
 export const REGLES3D = { lent: 45 }; // au-delà de 45 ms par image, la 3D s'allège d'elle-même
+export const BOSS = ['croc', 'grumbar', 'soie', 'gorm', 'dragon', 'roi', 'mere']; // dans l'ordre de l'histoire
+// La récompense de la fin : la dernière lame du grand-père.
+export const LEGENDE = { type: 'epee', style: 'lourd', metal: 'mithril', qualite: 4, nom: 'Dernière Braise', pommeau: 0, forme: 3, garniture: 2, monture: 2, teinte: 0, force: 1.25 };

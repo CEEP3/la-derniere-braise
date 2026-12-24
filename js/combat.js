@@ -1,7 +1,7 @@
 // L'expédition à l'écran : déroule les événements du moteur, avec retraite et potion.
-import { MONSTRES, RUNES, PARCHEMINS, PARCHEMINS_PAR_MISSION } from './donnees.js';
+import { MONSTRES, TRESORS, GOUFFRE, RUNES, PARCHEMINS, PARCHEMINS_PAR_MISSION } from './donnees.js';
 import { decorDonjon, dessinerHeros, dessinerMonstre, lueur } from './dessin.js';
-import { avancer, sonnerRetraite, lancerPotion, retraitePossible, pieceDe, parcheminPossible, lancerParchemin, nombreParchemins } from './moteur.js';
+import { avancer, sonnerRetraite, lancerPotion, retraitePossible, pieceDe, parcheminPossible, lancerParchemin, nombreParchemins, descendre, remonter } from './moteur.js';
 import { etat as monde } from './monde.js';
 import { theatre } from './arenes3d.js';
 import { jouer } from './son.js';
@@ -10,7 +10,7 @@ import { noterSigne, semis } from './signe.js';
 export function jouerExpedition(boite, e, sauver) {
   return new Promise((fini) => {
     const x = e.expedition;
-    boite.innerHTML = `<div class="cadre combat"><canvas></canvas><div class="coin g"><button class="b s p" id="x-vite">×1</button></div><div class="coin d"><button class="b s p" id="x-fin">Résultat</button></div><div id="grimoire" hidden></div><div class="cmd"><div id="recit" aria-live="polite"></div><div class="trois">
+    boite.innerHTML = `<div class="cadre combat"><canvas></canvas><div class="coin g"><button class="b s p" id="x-vite">×1</button></div><div class="coin d"><button class="b s p" id="x-fin">Résultat</button></div><div id="grimoire" hidden></div><div class="cmd"><div id="recit" aria-live="polite"></div><div id="x-choix" hidden></div><div class="trois">
       <button class="b danger" id="x-retraite">Retraite !</button><button class="b" id="x-potion"></button><button class="b magie" id="x-magie"></button></div></div></div>`;
     boite.hidden = false;
     const toile = boite.querySelector('canvas'), c = toile.getContext('2d'), recit = boite.querySelector('#recit');
@@ -38,6 +38,9 @@ export function jouerExpedition(boite, e, sauver) {
       bR.disabled = !retraitePossible(x);
       bP.disabled = !!x.fin || x.aide || !e.potions || x.salle < 0; bP.textContent = `Potion (${e.potions})`;
       const n = nombreParchemins(e); bM.disabled = !parcheminPossible(x) || !n; bM.textContent = `Magie (${Math.min(n, PARCHEMINS_PAR_MISSION - (x.sorts || 0))})`;
+      // Le gouffre : entre deux étages, on choisit de descendre encore ou de remonter avec le butin.
+      const ch = boite.querySelector('#x-choix'), choix = !!x.decision && !plusTard.length && !x.fin; ch.hidden = !choix; for (const q of ['.trois', '#x-fin']) if (boite.querySelector(q)) boite.querySelector(q).hidden = choix;
+      if (choix && ch.dataset.n !== String(x.salle)) { ch.dataset.n = x.salle; const B = x.butin; ch.innerHTML = `<p class="petit centre"><b class="dore">Butin : ${B.or} or${B.tresors.map(([k, n]) => `, ${n} × ${TRESORS[k].nom.toLowerCase()}`).join('')}</b><br>En fuyant, on n’en garde que la moitié de l’or. Si tout le monde tombe, rien.</p><div class="grille deux"><button class="b danger" data-g="bas">Descendre<br><small>étage ${x.salle + 2}${(x.salle + 2) % GOUFFRE.palier ? '' : ' : un gardien'}</small></button><button class="b" data-g="haut">Remonter<br><small>avec tout le butin</small></button></div>`; }
       if (x.fin && bF.textContent !== 'Continuer') { bF.textContent = 'Continuer'; bF.className = 'b large'; boite.querySelector('.trois').replaceChildren(bF); boite.querySelector('.trois').className = ''; fermerGrimoire(); }
     }
     const iH = (id) => x.heros.findIndex((h) => h.id === id);
@@ -53,7 +56,8 @@ export function jouerExpedition(boite, e, sauver) {
     function montrer(ev) { let d = 0; for (const k of ev) { const g = geste(k); if (g) d = g; if (d) plusTard.push({ d, k }); else effet(k); } boutons(); }
     function effet(k) {
       const h = k.h ? nom(k.h) : '';
-      if (k.t === 'salle') { for (const q of Object.keys(anim)) if (q[0] === 'm') delete anim[q]; vue?.nouvelleSalle(); const l = x.monstres.map((q) => MONSTRES[q.k].nom + (q.chef ? ' redoutable' : '')); dire(`Salle ${k.n + 1} sur ${x.mission.salles.length} : ${l.join(', ')}.`); if (x.monstres.some((q) => q.chef)) { dire('Un ennemi redoutable mène la troupe !'); jouer('peur'); } attente = 1.5; voiles.noir = 1; entree = 1; }
+      if (k.t === 'etage') { const f = k.tresors.map(([q, n]) => `${n > 1 ? `${n} × ` : ''}${TRESORS[q].nom.toLowerCase()}`); dire(`Étage ${k.n} nettoyé : +${k.or} or${f.length ? `, ${f.join(', ')}` : ''}.`); if (k.repos) dire('Un palier sûr : potion et parchemins sont de nouveau prêts.'); vue?.joie(); jouer(f.length ? 'gagne' : 'or'); }
+      else if (k.t === 'salle') { for (const q of Object.keys(anim)) if (q[0] === 'm') delete anim[q]; vue?.nouvelleSalle(); const l = x.monstres.map((q) => MONSTRES[q.k].nom + (q.chef ? ' redoutable' : '')); dire(`${x.mission.sansfin ? `Étage ${k.n + 1}` : `Salle ${k.n + 1} sur ${x.mission.salles.length}`} : ${l.join(', ')}.`); if (x.monstres.some((q) => q.chef)) { dire(x.mission.sansfin && x.monstres.length === 1 ? 'Un gardien barre l’escalier !' : 'Un ennemi redoutable mène la troupe !'); jouer('peur'); } attente = 1.5; voiles.noir = 1; entree = 1; }
       else if (k.t === 'peur') { dire(`${h} tremble de peur !`); chiffre('Peur !', placeH(iH(k.h)), '#c9a6ff', 20); jouer('peur'); attente = 1; }
       else if (k.t === 'frappe') { const q = placeM(k.sur); A('m' + k.sur).touche = 1; vue?.toucheM(k.sur); arcs.push({ p: q, t: 0, dir: 1, crit: k.crit, coul: k.rune && RUNES[k.rune].coul }); gerbeM(k.sur, k.rune ? RUNES[k.rune].coul : k.crit ? '#ffd65a' : '#fff2d0', k.crit ? 20 : k.rune ? 14 : 8); if (k.crit) { secousse = 7; vue?.secouer(9); } chiffre(k.crit ? `${k.d} !` : k.d, q, k.crit ? '#ffd65a' : '#fff', k.crit ? 34 : 24); jouer('frappe'); if (k.crit) dire(`Coup magistral de ${nom(k.de)} !`); }
       else if (k.t === 'touche') { const q = placeM(k.m), R = RUNES[k.q]?.coul || PARCHEMINS.arcane.coul; A('m' + k.m).touche = 1; vue?.toucheM(k.m); gerbeM(k.m, R, 12); chiffre(k.d, q, R, 26); if (k.q === 'foudre' && !vue) eclairs.push({ x: q[0], y: q[1] - 40, t: 0 }); jouer('impact'); }
@@ -67,7 +71,7 @@ export function jouerExpedition(boite, e, sauver) {
       else if (k.t === 'element') { const q = placeM(k.m), R = RUNES[k.q]; A('m' + k.m).touche = 0.7; gerbeM(k.m, R.coul, 16, 100); chiffres.push({ txt: `${k.d}`, x: Math.min(334, q[0] + 26), y: q[1] - q[2] * 0.75, coul: R.coul, gros: 20, t }); if (k.q === 'foudre') { eclairs.push({ x: q[0], y: q[1] - q[2] * 0.45, t: 0 }); jouer('frappe'); } }
       else if (k.t === 'gel') { chiffre('Ralenti', placeM(k.m), RUNES.glace.coul, 18); }
       else if (k.t === 'vol') { const R = (RUNES[k.q] || RUNES.tenebres).coul; chiffre(`+${k.s}`, placeH(iH(k.h)), R, 20); gerbeH(iH(k.h), R, 10, 60); }
-      else if (k.t === 'souffle') { dire('Cendrefeu crache un torrent de flammes !'); voiles.rouge = 0.9; secousse = 12; vue?.secouer(14); for (let i = 0; i < x.heros.length; i++) gerbeH(i, '#ff8a2a', 22, 150); jouer('coup'); attente = 1.2; }
+      else if (k.t === 'souffle') { dire(`${MONSTRES[x.monstres[k.m].k].le} crache un torrent de flammes !`); voiles.rouge = 0.9; secousse = 12; vue?.secouer(14); for (let i = 0; i < x.heros.length; i++) gerbeH(i, '#ff8a2a', 22, 150); jouer('coup'); attente = 1.2; }
       else if (k.t === 'brulure') { A('h' + k.h).touche = 1; vue?.toucheH(iH(k.h)); chiffre(`-${k.d}`, placeH(iH(k.h)), '#ff9a4a', 20); }
       else if (k.t === 'venin') { dire(`${h} : le venin agit !`); chiffre('Venin', placeH(iH(k.h)), '#a8e85a', 20); }
       else if (k.t === 'poison') { chiffre(`-${k.d}`, placeH(iH(k.h)), '#a8e85a', 18); }
@@ -81,7 +85,7 @@ export function jouerExpedition(boite, e, sauver) {
       else if (k.t === 'releve') { vue?.debout(iH(k.h)); dire(k.par ? `${nom(k.par)} relève ${h} !` : `${h} se relève.`); jouer('soin'); }
       else if (k.t === 'tenace') { dire(`${h} refuse de tomber !`); jouer('soin'); }
       else if (k.t === 'brise') { dire(`« ${k.nom} » se brise !`); chiffre('Brisé !', placeH(iH(k.h)), '#ffb347', 22); jouer('brise'); attente = 1; }
-      else if (k.t === 'rage') { dire('Grumbar entre dans une rage folle !'); vue?.secouer(12); jouer('peur'); attente = 1.2; }
+      else if (k.t === 'rage') { dire(`${MONSTRES[x.monstres[k.m].k].le} entre dans une rage folle !`); vue?.secouer(12); jouer('peur'); attente = 1.2; }
       else if (k.t === 'potion') { vue?.debout(iH(k.h)); dire(`La potion remet ${h} sur pied !`); chiffre('Potion', placeH(iH(k.h)), '#8fd18a'); jouer('soin'); }
       else if (k.t === 'retraite') { dire('Le cor sonne : tout le monde se replie !'); jouer('cor'); }
       else if (k.t === 'victoire') { dire('Mission réussie !'); vue?.joie(); jouer('gagne'); }
@@ -92,7 +96,11 @@ export function jouerExpedition(boite, e, sauver) {
     bR.onclick = () => { montrer(sonnerRetraite(x)); sauver(); };
     bP.onclick = () => { if (!e.potions) return; const ev = lancerPotion(x); if (ev.length) { e.potions--; attente = 1; montrer(ev); sauver(); } };
     bV.onclick = () => { vite = vite === 1 ? 2 : vite === 2 ? 3 : 1; bV.textContent = `×${vite}`; };
-    bF.onclick = () => { while (!x.fin) avancer(x); sauver(); quitter(); };
+    bF.onclick = () => {
+      while (!x.fin && !x.decision) avancer(x); sauver(); if (x.fin) return quitter();
+      plusTard.length = 0; for (const k of Object.keys(anim)) delete anim[k]; x.monstres.forEach((m, i) => m.pv <= 0 && vue?.mortM(i)); x.heros.forEach((u, i) => (u.mort || u.tombe ? vue?.tombeH(i) : vue?.debout(i))); dire(`Étage ${x.salle + 1} nettoyé.`); boutons();
+    };
+    boite.querySelector('#x-choix').onclick = (ev) => { const q = ev.target.closest('[data-g]')?.dataset.g; if (!q || !x.decision) return; const haut = q === 'haut'; dire(haut ? 'L’équipe remonte vers la lumière.' : 'L’équipe s’enfonce encore.'); montrer(haut ? remonter(x) : descendre(x)); sauver(); };
 
     // --- Le grimoire : choisir un parchemin, puis tracer son signe. Le combat attend pendant ce temps. ---
     function fermerGrimoire() { gri.hidden = true; gri.innerHTML = ''; signe = null; toile.style.touchAction = ''; }
@@ -127,7 +135,7 @@ export function jouerExpedition(boite, e, sauver) {
       const dt = Math.min(0.06, (ms - (avant || ms)) / 1000); avant = ms; t += dt;
       if (!document.hidden) {
         for (let i = plusTard.length - 1; i >= 0; i--) if ((plusTard[i].d -= dt * Math.sqrt(vite)) <= 0) plusTard[i].pret = true; if (plusTard.some((q) => q.pret)) { const l = plusTard.filter((q) => q.pret); for (const q of l) plusTard.splice(plusTard.indexOf(q), 1); for (const q of l) q.f ? q.f() : effet(q.k); boutons(); }
-        if (signe || !gri.hidden) { /* le temps retient son souffle */ } else if (x.fin) { if (!plusTard.length) sortie += dt; } else if ((attente -= dt * vite) <= 0) { attente = 0.62; const ev = avancer(x); montrer(ev); sauver(); }
+        if (signe || !gri.hidden) { /* le temps retient son souffle */ } else if (x.fin) { if (!plusTard.length) sortie += dt; } else if (x.decision) { /* on attend le choix */ } else if ((attente -= dt * vite) <= 0) { attente = 0.62; const ev = avancer(x); montrer(ev); sauver(); }
       }
       for (const a of Object.values(anim)) { a.coup = Math.max(0, a.coup - dt * 4 * vite); a.touche = Math.max(0, a.touche - dt * 4 * vite); if (a.mort) a.mort = Math.min(1, a.mort + dt * 2.5); }
       entree = Math.max(0, entree - dt * 1.4); voiles.noir = Math.max(0, voiles.noir - dt * 2); voiles.rouge = Math.max(0, voiles.rouge - dt * 1.1); secousse *= Math.pow(0.002, dt);

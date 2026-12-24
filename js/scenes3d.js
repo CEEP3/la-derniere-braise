@@ -1,10 +1,11 @@
 // Les lieux en volume : forge, boutique, taverne, carte, accueil. (Les combats : arenes3d.js ; le geste de forge : geste3d.js.)
-import { T, objet, souder, nouvelleScene, avancerScene, cadrer, peindre, projeter, installer, maille, mat, lumineux, halo, vider } from './monde.js';
+import { T, objet, souder, nouvelleScene, avancerScene, cadrer, peindre, projeter, installer, maille, mat, lumineux, halo, vider, boite } from './monde.js';
 import { fabriquer, tresor } from './pieces3d.js';
 import { heros, client, marteau, couronne, signe } from './gens3d.js';
-import { COULEURS_GUILDE, OBJETS } from './donnees.js';
+import { COULEURS_GUILDE, OBJETS, BOSS, VITRINE } from './donnees.js';
+import { trophee } from './trophees3d.js';
 import { imageEmbleme, LIEUX, lieuxVus } from './dessin.js';
-import { blesse, aVendre } from './moteur.js';
+import { blesse, aVendre, exposees } from './moteur.js';
 
 const D = (n, x, y, z, r, s) => objet('donjon', n, x, y, z, r, s), C = (n, x, y, z, r, s) => objet('carte', n, x, y, z, r, s), H = (n, x, y, z, r, s) => objet('cimetiere', n, x, y, z, r, s);
 export const alea = (i) => { const x = Math.sin(i * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
@@ -64,34 +65,44 @@ function boutique() {
   const g = salle('wall', 'floor_wood_large', { murs: { 1: 'wall_doorway', 3: 'wall_shelves', 0: 'wall_shelves' } }); g.add(D('torch_mounted', -2.05, 2.5, -3.35), D('torch_mounted', 2.05, 2.5, -3.35), D('barrel_small_stack', 5.9, 0, -2.1, 0.4), D('trunk_large_A', -5.3, 0, -2.4, 0.5));
   for (let i = -1; i < 2; i++) g.add(D('table_long', i * 3.9, 0, 1.55, Math.PI / 2, [1, 1, 1.02])); g.add(D('shelf_large', 1.2, 1.3, -3.35, 0, [1.05, 1, 1])); s.add(souder(g), tapis('rug_oval_A', -0.9, -1.2, 0, [1.3, 1, 1.1])); s.feux = [[-2.05, 3.3, -3.05, 0.34], [2.05, 3.3, -3.05, 0.34]];
   const papier = maille(new T.BoxGeometry(0.72, 0.03, 0.95), mat('#ecd8a8'), 3.5, 1.06, 1.75, 0, 0.25); s.add(papier); for (let i = 0; i < 4; i++) s.add(maille(new T.BoxGeometry(0.46, 0.012, 0.035), mat('#8a5f2c'), 3.45 + i * 0.05, 1.08, 1.5 + i * 0.16, 0, 0.25)); s.add(maille(new T.CylinderGeometry(0.09, 0.09, 0.05, 8), mat('#c23a26'), 3.72, 1.09, 2.08));
-  const etal = variable(s), file = variable(s), or = variable(s), dehors = halo('#ffe2b0', 4.6, 0.55); dehors.position.set(-4, 1.7, -4.6); s.add(dehors);
+  const vitre = variable(s), etal = variable(s), file = variable(s), or = variable(s), dehors = halo('#ffe2b0', 4.6, 0.55); dehors.position.set(-4, 1.7, -4.6); s.add(dehors);
   s.vue = { p: [0.2, 3.1, 9], v: [0, 1.7, -1], l: 9.4 };
   s.maj = (e, dt) => {
     const l = aVendre(e).slice(-7); etal.maj(l.map(signe).join(), (o) => l.forEach((p, i) => { const q = fabriquer(p), x = -3.9 + i * 1.02, m = p.type === 'bouclier' || p.type === 'armure'; q.position.set(x, m ? 1.5 : 1.12, 1.45); q.scale.setScalar(m ? 0.72 : 0.7); if (m) q.rotation.set(-0.35, 0.15, 0); else { q.rotation.set(-1.25, 0, -0.35); q.position.set(x + 0.18, 1.1, 1.95); } o.add(q); }));
+    // La vitrine, au mur entre les deux torches : autant de cases que de places achetées.
+    const V = exposees(e), n = e.outils.vitrine; vitre.maj(`${n}|${V.map(signe).join()}`, (o) => {
+      if (!n) return; const L = n * 1.08 + 0.2, bois = mat('#7a4a28'), or = mat('#d6a13c', { metalness: 0.8, roughness: 0.3 }); const b = (l, h, r, m, x, y, z) => o.add(maille(new T.BoxGeometry(l, h, r), m, x, y, z));
+      b(L, 1.5, 0.08, mat('#3a1c2c'), 0, 3.02, -3.5); for (const y of [2.22, 3.82]) { b(L + 0.24, 0.14, 0.55, bois, 0, y, -3.3); b(L + 0.24, 0.04, 0.57, or, 0, y + (y > 2.8 ? -0.08 : 0.08), -3.3); } for (let i = 0; i <= n; i++) b(0.09, 1.5, 0.45, bois, (i - n / 2) * 1.08, 3.02, -3.3);
+      const g = maille(new T.PlaneGeometry(L, 1.45), new T.MeshStandardMaterial({ color: '#dff0ff', transparent: true, opacity: 0.12, roughness: 0.02, metalness: 0.2, depthWrite: false }), 0, 3.02, -3.04); g.castShadow = false; o.add(g);
+      for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 1.08, h = halo(V[i] ? '#ffd890' : '#7a5a4a', 1.7, V[i] ? 0.55 : 0.2); h.position.set(x, 3.02, -3.4); o.add(h); const p = V[i]; if (!p) continue; const q = fabriquer(p), m = p.type === 'bouclier' || p.type === 'armure', B = boite(q), t = B.getSize(new T.Vector3()), c = B.getCenter(new T.Vector3()), s2 = Math.min(0.9 / t.x, 1.28 / t.y), k = new T.Group(); q.position.sub(c); k.add(q); k.scale.setScalar(s2); k.position.set(x, 3.02, -3.24); if (!m) k.rotation.z = 0.12; o.add(k); }
+    });
     const c = e.clients.slice(0, 4); file.maj(c.map((x) => x.type + x.allure).join(), (o, pose) => c.forEach((x, i) => { const a = pose(client(x), i ? 0.9 + i * 1.15 : -0.9, i ? -2 - (i % 2) * 0.5 : -0.7, i ? -0.35 : 0.05); a.poser('attente', 0); a.vivre = () => {}; if (!i) { a.racine.position.z = -3.1; a.poser('marche', 0); a.vivre = (d) => { const p = a.racine.position; if (p.z < -0.7) { p.z += d * 2.1; if (p.z >= -0.7) { a.poser('attente'); a.jouer('travaille'); } } }; } }));
     or.maj(`${Math.min(3, Math.floor(e.or / 120))}`, (o) => { const n = Math.min(3, Math.floor(e.or / 120)); for (let i = 0; i <= n; i++) o.add(D(['coin_stack_medium', 'coin_stack_large'][i % 2], 4.6 + (i % 2) * 0.5, 1, 1.4 + (i >> 1) * 0.5, i, 0.6)); });
     avancerScene(s, dt);
   };
-  s.zones = () => [['reserve', 'Les étagères : réserve', 3.6, 2.2, -3.4, 4, 2.6], ['comptoir', 'Le client : comptoir', -0.9, 1.3, -0.7, 1.9, 2.5], ['commandes', 'Le parchemin : commandes', 3.5, 1.06, 1.75, 1.4, 0.9]];
+  s.zones = (e) => [...(e.rep >= VITRINE.rep || e.outils.vitrine ? [['vitrine', 'La vitrine', 0, 3.02, -3.2, 3.6, 1.6]] : []), ['reserve', 'Les étagères : réserve', 3.9, 1.9, -3.4, 4, 2.6], ['comptoir', 'Le client : comptoir', -0.9, 1.3, -0.7, 1.9, 2.5], ['commandes', 'Le parchemin : commandes', 3.5, 1.06, 1.75, 1.4, 0.9]];
   return s;
 }
 
 // --- La taverne ---
-const PLACES = [[-1.5, -1.5, 0.35], [1.45, -1.35, -0.3], [-0.1, -2, 0.05], [-2.75, 0.1, 0.8], [2.55, 0.2, -0.75], [0.75, 0.75, -2.7], [-1.1, 0.8, 2.6]];
+const PLACES = [[-1.5, -1.5, 0.35], [1.45, -1.35, -0.3], [-0.1, -2, 0.05], [-2.75, 0.1, 0.8], [2.55, 0.2, -0.75], [0.75, 0.75, -2.7], [-1.1, 0.8, 2.6], [3.35, -1.15, -0.6]];
+// Où pend chaque trophée : [x, y, z, taille]. Le dernier trône sur la hotte de la cheminée.
+const MUR = [...[-3.42, -2.2, -0.98, 0.24, 1.46, 2.68].map((x) => [x, 3.05, -3.3, 1]), [4.42, 3.2, -1.95, 1.15]];
 function taverne() {
-  const s = nouvelleScene({ fond: '#22130d', brume: [14, 30], ciel: '#ffdcae', sol: '#5a3220', ambiance: 1.2, soleil: '#ffdfb0', force: 1.6, d: [2, 8, 7], lampes: [[3.9, 1.6, -1.6, '#ff7a28', 34, 13], [-3.9, 3, -2.4, '#ffb060', 14, 9], [0, 3.4, 1.4, '#ffc27a', 13, 9]] });
-  const g = salle('wall', 'floor_wood_large_dark', { murs: { 0: 'wall_window_closed', 3: 'wall_arched' } }); g.add(D('keg', -4.5, 0, -2.5, Math.PI / 2 - 0.9), D('keg_decorated', -5.8, 0, -0.6, 0.9), D('barrel_large', -2.95, 0, -2.9, 0.3), D('table_long_decorated_A', 0, 0, -0.35, Math.PI / 2, [0.85, 1, 0.92]), D('torch_mounted', -2.05, 2.5, -3.35), D('sword_shield', 2.05, 3, -3.4, 0, 0.72), D('stool', 2.7, 0, -2.2), D('box_small_decorated', 5.7, 0, -0.5, -0.5));
-  s.add(souder(g), tapis('rug_rectangle_A', 0, -0.2, 0, [2, 1, 1.9])); const a = foyer(0); a.scale.set(0.92, 0.92, 0.92); a.position.set(4.35, 0, -2.6); a.rotation.y = -0.18; s.add(a); s.feux = [[4.25, 1.1, -2.3, 1.1], [-2.05, 3.3, -3.05, 0.34]];
+  const s = nouvelleScene({ fond: '#22130d', brume: [14, 30], ciel: '#ffdcae', sol: '#5a3220', ambiance: 1.2, soleil: '#ffdfb0', force: 1.6, d: [2, 8, 7], lampes: [[3.9, 1.6, -1.6, '#ff7a28', 34, 13], [-3.9, 3, -2.4, '#ffb060', 14, 9], [-0.6, 4.3, 0.2, '#ffd9a0', 19, 10]] });
+  const g = salle('wall', 'floor_wood_large_dark', { murs: { 0: 'wall_window_closed', 3: 'wall_arched' } }); g.add(D('keg', -4.5, 0, -2.5, Math.PI / 2 - 0.9), D('keg_decorated', -5.8, 0, -0.6, 0.9), D('barrel_large', -2.95, 0, -2.9, 0.3), D('table_long_decorated_A', 0, 0, -0.35, Math.PI / 2, [0.85, 1, 0.92]), D('stool', 2.7, 0, -2.2), D('box_small_decorated', 5.7, 0, -0.5, -0.5));
+  s.add(souder(g), tapis('rug_rectangle_A', 0, -0.2, 0, [2, 1, 1.9])); const a = foyer(0); a.scale.set(0.92, 0.92, 0.92); a.position.set(4.35, 0, -2.6); a.rotation.y = -0.18; s.add(a); s.feux = [[4.25, 1.1, -2.3, 1.1]];
   const gens = variable(s), ban = variable(s), tro = variable(s), nouveaux = variable(s);
-  s.vue = { p: [0, 4.2, 9], v: [0, 1.5, -1.1], l: 9.8 };
+  s.vue = { p: [0, 4.2, 9], v: [0, 1.5, -1.1], l: 9.8 }; s.vues = { souvenirs: { p: [0.35, 3.3, 9], v: [0.35, 2.55, -3], l: 9.6 } }; // l'onglet Souvenirs regarde le mur des trophées
   s.maj = (e, dt) => {
-    ban.maj(`${e.guilde.embleme}${e.guilde.couleur}`, (o) => { const b = banniere(e.guilde, 0.95); b.position.set(0, 3.85, -3.35); o.add(b); });
-    tro.maj(Object.keys(e.vaincus).join(), (o) => { const l = Object.keys(e.vaincus); l.forEach((k, i) => { const x = 3.25 + i * 0.5, y = 2.43; if (k === 'grumbar' || k === 'roi') { const c = couronne(k === 'roi' ? '#cfd8e6' : '#ffc53a'); c.scale.setScalar(0.23); c.position.set(x, y, -1.8); o.add(c); } else { const c = H('skull', x, y, -1.85, -0.2, 0.42); o.add(c); if (k === 'dragon' || k === 'croc') for (const d of [-1, 1]) o.add(maille(new T.ConeGeometry(0.06, 0.3, 5), mat(k === 'dragon' ? '#a3332f' : '#e8dcc4'), x + d * 0.13, y + 0.42, -1.85, 0, 0, -d * 0.4)); } }); });
-    gens.maj(e.heros.map((h) => allure(h) + cleEq(equipement(e, h)) + blesse(h)).join(), (o, pose) => e.heros.slice(0, 7).forEach((h, i) => { const [x, z, r] = PLACES[i], a = pose(heros(h, { ...equipement(e, h), bouclier: null }), x, z, r); if (blesse(h)) { a.poser('assis', 0); a.racine.position.y = 0.1; } else a.poser('attente', 0); a.id = h.id; a.t0 = 2 + Math.random() * 9; a.vivre = (d) => { if ((a.t0 -= d) < 0) { a.t0 = 6 + Math.random() * 10; if (!blesse(h)) a.jouer(Math.random() < 0.5 ? 'joie' : 'travaille'); } }; }));
+    ban.maj(`${e.guilde.embleme}${e.guilde.couleur}`, (o) => { const b = banniere(e.guilde, 0.95); b.position.set(-4.72, 3.85, -3.35); o.add(b); });
+    // Un écusson par boss, même pas encore vaincu : on voit ce qui manque au mur.
+    tro.maj(Object.keys(e.vaincus).join(), (o) => BOSS.forEach((k, i) => { const g = trophee(k, !!e.vaincus[k]), [x, y, z, c] = MUR[i]; g.position.set(x, y, z); g.scale.setScalar(c); o.add(g); g.caler(); }));
+    gens.maj(e.heros.map((h) => allure(h) + cleEq(equipement(e, h)) + blesse(h)).join(), (o, pose) => e.heros.slice(0, 8).forEach((h, i) => { const [x, z, r] = PLACES[i], a = pose(heros(h, { ...equipement(e, h), bouclier: null }), x, z, r); if (blesse(h)) { a.poser('assis', 0); a.racine.position.y = 0.1; } else a.poser('attente', 0); a.id = h.id; a.t0 = 2 + Math.random() * 9; a.vivre = (d) => { if ((a.t0 -= d) < 0) { a.t0 = 6 + Math.random() * 10; if (!blesse(h)) a.jouer(Math.random() < 0.5 ? 'joie' : 'travaille'); } }; }));
     nouveaux.maj(e.candidats.map(allure).join(), (o, pose) => e.candidats.slice(0, 2).forEach((h, i) => pose(heros(h), -3.55 - i * 1.05, -1.35 + i * 0.75, 0.55)));
     avancerScene(s, dt);
   };
-  s.zones = (e) => [['cellier', 'Les tonneaux : cellier', -4.9, 0.95, -2, 1.9, 1.7], ['recruter', 'Les voyageurs : recruter', -4, 1.2, -1, 2, 2.4], ['souvenirs', 'La cheminée : souvenirs', 4.3, 1.9, -1.8, 2.8, 2.8], ['guilde!', 'La bannière', 0, 2.95, -3.3, 1.3, 2]].concat(e.heros.slice(0, 7).map((h, i) => [`heros:${h.id}`, h.nom, PLACES[i][0], 1.15, PLACES[i][1], 1.15, 2.2]));
+  s.zones = (e) => [['cellier', 'Les tonneaux : cellier', -4.9, 0.95, -2, 1.9, 1.7], ['recruter', 'Les voyageurs : recruter', -4, 1.2, -1, 2, 2.4], ['souvenirs', 'La cheminée : souvenirs', 4.3, 1.3, -1.8, 2.6, 1.8], ['trophees!', 'Le mur des trophées', -0.4, 3.05, -3.3, 7.3, 1.6], ['guilde!', 'La bannière', -4.72, 2.95, -3.3, 1.2, 2]].concat(e.heros.slice(0, 8).map((h, i) => [`heros:${h.id}`, h.nom, PLACES[i][0], 1.15, PLACES[i][1], 1.15, 2.2]));
   return s;
 }
 
@@ -116,9 +127,9 @@ export function sol(a, b, r = 24, bosse = 0.12, plat = 4.5) {
 }
 
 // --- La carte : une maquette d'hexagones, dont les régions inconnues dorment sous les nuages ---
-const CASES = { forge: [1.5, 9], lisiere: [2, 7], route: [4.5, 8], croc: [0.5, 5], grotte: [2.5, 4], mine: [4, 6], galeries: [4.5, 4], marais: [7, 7], soie: [8, 9], pont: [6.5, 5], col: [6, 2], cretes: [8, 4], antre: [8, 1], cimetiere: [4, 1], ossuaire: [2, 1], crypte: [0.5, 2] };
+const CASES = { forge: [1.5, 9], lisiere: [2, 7], route: [4.5, 8], croc: [0.5, 5], grotte: [2.5, 4], mine: [4, 6], galeries: [4.5, 4], marais: [7, 7], soie: [8, 9], pont: [6.5, 5], col: [6, 2], cretes: [8, 4], antre: [8, 1], cimetiere: [4, 1], ossuaire: [2, 1], crypte: [0.5, 2], nains: [2.4, 2.6], aires: [6, 0.3], sommet: [8.4, -0.6], gouffre: [6.4, 3.5] };
 export const surMaquette = (k) => { const [q, r] = CASES[k]; return [(q - 4.25) * 2, 0, (r - 5) * 1.732]; };
-const CHEMINS = [['forge', 'lisiere'], ['lisiere', 'croc'], ['lisiere', 'grotte'], ['forge', 'route'], ['route', 'mine'], ['route', 'marais'], ['marais', 'soie'], ['mine', 'galeries'], ['mine', 'pont'], ['pont', 'col'], ['pont', 'cretes'], ['cretes', 'antre'], ['col', 'cimetiere'], ['cimetiere', 'ossuaire'], ['ossuaire', 'crypte']];
+const CHEMINS = [['forge', 'lisiere'], ['lisiere', 'croc'], ['lisiere', 'grotte'], ['forge', 'route'], ['route', 'mine'], ['route', 'marais'], ['marais', 'soie'], ['mine', 'galeries'], ['mine', 'pont'], ['pont', 'col'], ['pont', 'cretes'], ['cretes', 'antre'], ['col', 'cimetiere'], ['cimetiere', 'ossuaire'], ['ossuaire', 'crypte'], ['crypte', 'nains'], ['col', 'aires'], ['aires', 'sommet'], ['antre', 'gouffre']];
 function carte() {
   const s = nouvelleScene({ fond: '#3f7fa6', bas: '#7fb6cc', brume: [44, 90], ciel: '#fff6e0', sol: '#6a7a5a', ambiance: 1.7, soleil: '#fff0cc', force: 2.6, d: [-7, 14, 6], ombre: 13 }), g = new T.Group(), pre = new T.Group(), sites = Object.fromEntries(Object.keys(CASES).map((k) => [k, surMaquette(k)]));
   const proche = (x, z) => Object.entries(sites).map(([k, p]) => [k, Math.hypot(p[0] - x, p[2] - z)]).sort((a, b) => a[1] - b[1])[0], teint = { neige: new T.Group(), brule: new T.Group(), marais: new T.Group(), mort: new T.Group() };
@@ -133,12 +144,13 @@ function carte() {
   poser('forge', 'building_blacksmith_red', 0, -0.2, 0.2, 1.25); poser('forge', 'building_tavern_red', 1.7, 0.3, -0.3, 1.05); poser('forge', 'building_market_red', -1.5, 0.5, 0.4); poser('forge', 'building_well_red', 0.8, 1.2, 0, 0.8); poser('lisiere', 'trees_A_medium', 0.2, -0.7); poser('route', 'tent', 0.5, -0.5, 0.6, 1.1); poser('route', 'wheelbarrow', -0.5, -0.4, 0.4, 1.5);
   poser('croc', 'hills_C', 0, -0.5, 0, 1, pre); poser('grotte', 'mountain_B_grass_trees', 0, -0.9, 0, 1, pre); poser('mine', 'building_mine_yellow', 0, -0.5, 0, 1.15); poser('galeries', 'mountain_A_grass_trees', 0, -0.9, 0, 1, pre); poser('marais', 'waterlily_A', 0, 0.3, 0, 2, teint.marais); poser('soie', 'tree_dead_large', 0, -0.6, 0.5, 0.36, teint.marais, H); poser('pont', 'building_bridge_A', 0, -0.2, Math.PI / 2, 1.1, pre); poser('col', 'mountain_B', -0.9, -0.5, 0, 1, teint.neige); poser('col', 'mountain_C', 1, -0.7, 0, 1, teint.neige); poser('cretes', 'mountain_C', 0.3, -0.8, 0, 1.1, teint.brule); poser('antre', 'mountain_A', 0, -0.8, 0, 1.5, teint.brule);
   poser('cimetiere', 'fence_gate', 0, -0.6, 0, 0.36, teint.mort, H); poser('cimetiere', 'gravestone', -0.6, -0.1, 0.2, 0.36, teint.mort, H); poser('cimetiere', 'gravestone', 0.6, -0.1, -0.2, 0.36, teint.mort, H); poser('ossuaire', 'skull', 0, -0.4, 0, 0.85, teint.mort, H); poser('crypte', 'crypt', 0, -0.7, 0, 0.27, teint.mort, H);
+  poser('nains', 'building_castle_blue', 0, -0.6, 0.3, 0.9, teint.neige); poser('aires', 'mountain_C', 0, -0.6, 0, 1.25, teint.neige); poser('sommet', 'mountain_A', 0, -0.7, 0, 1.7, teint.brule); poser('gouffre', 'rock_single_C', -0.6, -0.3, 0, 3, teint.brule); poser('gouffre', 'rock_single_D', 0.6, -0.4, 1, 3, teint.brule);
   s.add(souder(g), souder(pre, { teinte: '#a6dcc0' }), souder(teint.neige, { teinte: '#e6f2ff' }), souder(teint.brule, { teinte: '#a8786a' }), souder(teint.marais, { teinte: '#93a878' }), souder(teint.mort, { teinte: '#98a0b4' })); for (const o of s.children.slice(-4)) o.traverse((x) => { if (x.isMesh && s.children.indexOf(o) === s.children.length - 3) { x.material.emissive = new T.Color('#3a2018'); } });
   const neige = s.children.at(-4); neige.traverse((x) => { if (x.isMesh) { x.material.emissive = new T.Color('#8fa8c0'); x.material.emissiveIntensity = 0.55; } });
   const mer = maille(new T.CircleGeometry(60, 32), mat('#4f9bbd', { roughness: 0.35 }), 0, -0.32, 0, -Math.PI / 2); mer.castShadow = false; s.add(mer);
-  const pts = mat('#fff0c8', { emissive: '#c88a3a', emissiveIntensity: 0.5 }), voies = variable(s), nuages = []; const volcan = halo('#ff5a20', 3.4, 0.7); volcan.position.set(sites.antre[0], 2.2, sites.antre[2] - 0.8); s.add(volcan);
+  const pts = mat('#fff0c8', { emissive: '#c88a3a', emissiveIntensity: 0.5 }), voies = variable(s), nuages = []; const trou = maille(new T.CircleGeometry(0.62, 20), lumineux('#1a0c2c', 1), sites.gouffre[0], 0.06, sites.gouffre[2], -Math.PI / 2); trou.castShadow = false; s.add(trou); const volcan = halo('#ff5a20', 3.4, 0.7); volcan.position.set(sites.antre[0], 2.2, sites.antre[2] - 0.8); s.add(volcan);
   for (const [k, p] of Object.entries(sites)) if (k !== 'forge') { const n = new T.Group(); for (let i = 0; i < 4; i++) n.add(C(i % 2 ? 'cloud_small' : 'cloud_big', (alea(i + p[0]) - 0.5) * 2, 0.9 + alea(i) * 0.5, (alea(i + p[2]) - 0.5) * 1.7, i, 0.95 + alea(i + 4) * 0.5)); const o = souder(n, { ombre: false }); o.traverse((x) => { if (x.isMesh) { x.material = x.material.clone(); x.material.transparent = true; x.material.color.set('#ffffff'); x.material.emissive = new T.Color('#c8d4e0'); x.material.emissiveIntensity = 0.45; } }); o.position.set(p[0], 0, p[2]); o.k = k; o.op = -1; s.add(o); nuages.push(o); }
-  s.feux = []; s.vue = { p: [0, 12, 7.6], v: [-0.45, 0, -0.1], l: 18.8, h: 15.5, fov: 26 };
+  s.feux = []; s.vue = { p: [0, 12, 7.6], v: [-0.45, 0, -0.1], l: 18.8, h: 15.5, fov: 26 }; s.vueNord = { p: [0, 12, 6.4], v: [-0.45, 0, -1.3], l: 18.8, h: 18.4, fov: 26 }; // le chapitre 4 ouvre les terres du Nord
   s.maj = (e, dt) => {
     const vus = lieuxVus(e); for (const o of nuages) { const but = vus.includes(o.k) ? 0 : 0.94; o.op = o.op < 0 ? but : o.op + Math.sign(but - o.op) * Math.min(dt * 0.6, Math.abs(but - o.op)); o.visible = o.op > 0.02; o.position.x = surMaquette(o.k)[0] + Math.sin(s.t * 0.25 + o.position.z) * 0.18 + (but ? 0 : (0.94 - o.op) * 3); o.traverse((x) => { if (x.isMesh) x.material.opacity = o.op; }); }
     volcan.visible = vus.includes('antre'); volcan.material.opacity = 0.5 + Math.sin(s.t * 2) * 0.15;
@@ -151,10 +163,16 @@ function carte() {
 // --- Ce que l'application appelle ---
 const FAIRE = { forge, boutique, taverne, missions: carte, accueil }, scenes = {};
 export const scene = (n) => (scenes[n] ||= FAIRE[n]());
-export function montrer(nom, element, ref, e, dt) { installer(element, ref); const s = scene(nom); cadrer(s, s.vue); s.maj(e, dt); peindre(s); return s; }
+// `onglet` : certains lieux ont un point de vue par onglet ; la caméra y glisse.
+const viser = (s, onglet, e) => s.vues?.[onglet] || (e?.vaincus.roi && s.vueNord) || s.vue;
+export function montrer(nom, element, ref, e, dt, onglet) {
+  installer(element, ref); const s = scene(nom), but = viser(s, onglet, e), k = !s.oeil || matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : Math.min(1, dt * 5);
+  if (!s.vues) cadrer(s, but); else { const m = (a, b) => a.map((x, i) => x + (b[i] - x) * k); s.oeil = s.oeil ? { p: m(s.oeil.p, but.p), v: m(s.oeil.v, but.v), l: s.oeil.l + (but.l - s.oeil.l) * k } : but; cadrer(s, s.oeil); }
+  s.maj(e, dt); peindre(s); return s;
+}
 // Les endroits à toucher, en pixels : [cible, nom, x, y, largeur, hauteur].
-export function zones(nom, element, ref, e) {
-  installer(element, ref); const s = scene(nom); cadrer(s, s.vue);
+export function zones(nom, element, ref, e, onglet) {
+  installer(element, ref); const s = scene(nom); cadrer(s, viser(s, onglet, e));
   if (nom === 'missions') return s.points(e).map(([k, x, y, z, n]) => { const p = projeter(s, x, 0.2, z), t = Math.max(38, Math.min(48, p.k * 1.9)); return [k, n, p.x - t / 2, p.y - t / 2, t, t, p]; });
   return s.zones(e).map(([k, n, x, y, z, l, h]) => { const p = projeter(s, x, y, z); return [k, n, p.x - l * p.k / 2, p.y - h * p.k / 2, l * p.k, h * p.k]; });
 }

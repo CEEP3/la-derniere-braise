@@ -94,3 +94,8 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 .b.magie{background:linear-gradient(#8f86ff,#5b4fd6 55%,#4336b4);box-shadow:inset 0 1px 0 #cfc9ff,0 3px 8px #0007;border-color:#251c70;color:#fff}
 #grimoire{position:absolute;z-index:4;left:10px;right:10px;bottom:150px;background:#2a1c33f2;border:1px solid #6d5a9c;border-radius:15px;padding:12px;max-height:70%;overflow-y:auto;touch-action:pan-y}#grimoire>b{display:block;text-align:center;margin-bottom:8px}#grimoire .choix svg{display:block;margin:0 auto}#grimoire .petit{display:block;font-size:12px;line-height:1.25}#grimoire.bas{background:none;border:0;padding:0}
 @media (max-height:600px){.choix.sort .petit:not(.prix){display:none}#panneau .pages+.note,#panneau .tourne+.note{display:none}.choix.sort .signe{width:28px;height:28px}}
+#haut.plein{gap:4px;font-size:13px}#haut.plein .res{padding:3px 7px 3px 3px;gap:2px}
+.trophee{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}.trophee.gagne{border-color:#c98f3a;background:linear-gradient(160deg,#6a4426,#3c281b)}.trophee .record{font:700 76px/128px Georgia,serif;color:var(--or);text-shadow:0 3px 0 #7a2b0e}
+.lienb{display:block;text-align:center;text-decoration:none}#x-choix p{margin:0 0 8px}#x-choix .b{line-height:1.2}
+@media (max-width:350px){#haut.plein{gap:2px;font-size:11.5px}#haut.plein .res{padding:3px 4px 3px 2px;gap:1px}#haut.plein .res .ic{width:13px;height:13px}#haut.plein .lien{padding:0 2px!important}}
+.carte .gains{display:flex;flex-wrap:wrap;gap:4px}.carte .gains .et{margin:0;font-size:12px;padding:2px 7px}.carte .texte{margin:4px 0 6px}

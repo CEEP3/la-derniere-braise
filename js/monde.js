@@ -22,7 +22,7 @@ export async function charger(progres = () => {}) {
 }
 function creerMoteur() {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  r.toneMapping = T.NeutralToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.setClearColor(0, 0);
+  r.toneMapping = T.NeutralToneMapping; r.localClippingEnabled = true; /* les trophées sont des bustes coupés */ r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; r.setClearColor(0, 0);
   // Un petit décor lumineux que les métaux reflètent : feu à gauche, ciel froid à droite.
   const s = new T.Scene(); s.background = new T.Color('#1a1512');
   for (const [c, f, x, y, z, l, h] of [['#ff9a4a', 5, -6, 1, 2, 3, 5], ['#bcd4ff', 4, 6, 3, 1, 3, 5], ['#fff2d8', 5, 0, 7, 0, 6, 1], ['#ffd9a0', 1.5, 0, 0, 8, 7, 2], ['#7f9cc8', 1.2, 0, 1, -8, 8, 4]]) { const m = new T.Mesh(new T.BoxGeometry(l, h, 0.2), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(f) })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); }
