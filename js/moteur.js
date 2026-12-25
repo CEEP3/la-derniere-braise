@@ -67,12 +67,17 @@ export function placesPrises(e) {
 }
 export const piecesParJour = (e) => PIECES_PAR_JOUR + e.outils.fourneau;
 
-export function acheter(e, k) {
+// Pourquoi on ne peut pas acheter, ou null.
+export function refusAchat(e, k) {
   const d = DENREES[k];
   if (!ouvert(e, d)) return 'Pas encore disponible.';
   if (e.or < d.prix) return 'Pas assez d’or.';
   const avant = Math.ceil(e[k] / d.place), apres = Math.ceil((e[k] + d.lot) / d.place);
   if (placesPrises(e) - avant + apres > placesMax(e)) return 'La réserve est pleine.';
+  return null;
+}
+export function acheter(e, k) {
+  const non = refusAchat(e, k), d = DENREES[k]; if (non) return non;
   e.or -= d.prix; e[k] += d.lot;
   return null;
 }
@@ -796,6 +801,7 @@ export function passerNuit(e, partis = []) {
   for (const c of e.commandes) if (c.prise && c.limite < e.jour) { e.rep = Math.max(0, e.rep - COMMANDES.repPerte); e.nouvelles.push(`${c.client} attendait sa commande : elle est annulée, ta réputation en souffre.`); }
   e.commandes = e.commandes.filter((c) => c.prise && c.limite >= e.jour);
   if (e.rep >= COMMANDES.rep && e.commandes.length < COMMANDES.max && alea(e) < COMMANDES.chance) { const c = nouvelleCommande(e); e.commandes.push(c); e.nouvelles.push(`${c.client} propose une commande.`); }
+  if (placesMax(e) - placesPrises(e) <= 2) e.nouvelles.push('La réserve est presque pleine : vends, refonds ou agrandis-la, sinon plus de métal ni de forge.');
   const n = () => { const x = alea(e); return e.rep >= 450 && x < 0.1 ? 4 : e.rep >= 150 && x < 0.15 ? 3 : e.rep >= 30 && x < 0.3 ? 2 : 1; };
   e.candidats = [];
   const premier = creerHeros(e, 1); e.candidats.push(premier); const autre = creerHeros(e, n()); offrirTalent(e, autre); e.candidats.push(autre);

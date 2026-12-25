@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.6.1 (25/12/2026)
+
+- Plus de métal ? On l'achète directement depuis l'écran de forge.
+- Quand un achat est impossible, le jeu dit pourquoi (réserve pleine ou pas assez d'or) et propose quoi faire.
+- La réserve commence à 16 places au lieu de 12, et le matin prévient quand elle est presque pleine.
+
 ## 0.6.0 (24/12/2026)
 
 **Le chapitre 4 et la fin de l'histoire.**

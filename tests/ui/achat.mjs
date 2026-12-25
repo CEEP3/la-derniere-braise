@@ -1,0 +1,16 @@
+// Manquer de métal : acheter depuis la forge, réserve pleine, bourse vide. ADRESSE, CAPTURES, L et H comme les autres.
+import { chromium } from 'playwright';
+const CAPT = process.env.CAPTURES || 'tests/ui/captures', W = Number(process.env.L || 390), H = Number(process.env.H || 844), erreurs = [], b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
+await ctx.addInitScript(() => localStorage.setItem('la-derniere-braise:reglages', '{"sons":0,"musique":0,"simples":true}'));
+const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', (x) => erreurs.push(x.message)); const ok = (v, q) => { if (!v) erreurs.push(q); console.log(v ? 'ok ' : 'KO ', q); }, lire = (f, a) => p.evaluate(f, a), regler = (o) => lire((o) => { Object.assign(__braise.e, o); __braise.rendre(); }, o);
+const photo = async (n) => { await p.waitForTimeout(200); await p.screenshot({ path: `${CAPT}/l4-achat-${n}.png` }); const d = await lire(() => { const z = document.querySelector('#panneau'); return [z.scrollHeight - z.clientHeight, z.scrollWidth - z.clientWidth]; }); ok(d[0] < 2 && d[1] < 2, `${n} tient à l'écran (${d})`); }, pied = () => p.locator('#panneau .pied').innerText();
+await p.goto(process.env.ADRESSE || 'http://127.0.0.1:8765/'); await p.click('[data-a="nouvelle"]'); await p.click('[data-a="fermer"]');
+await regler({ fer: 0, or: 100 }); await photo('1-manque'); await p.click('#panneau [data-a="acheter"][data-v="fer"]'); ok(await lire(() => __braise.e.fer === 4 && __braise.e.or === 84), 'fer acheté depuis la forge'); ok(await p.locator('#panneau [data-a="forger"]:not([disabled])').count() === 1, 'on peut forger aussitôt');
+await regler({ fer: 0, or: 5 }); await photo('2-sans-or'); ok(/16 or/.test(await pied()), 'le prix est expliqué'); await p.click('#panneau .pied [data-a="aller"]'); ok(await p.locator('#onglets [data-v="comptoir"][aria-pressed="true"]').count() === 1, 'mène au comptoir');
+await regler({ or: 500, vivres: await lire(() => 4 * (__braise.M.placesMax(__braise.e) - __braise.M.placesPrises(__braise.e)) + __braise.e.vivres) }); await p.click('#bas [data-v="forge"]'); await p.click('#onglets [data-v="forger"]'); await photo('3-pleine'); ok(/pleine/.test(await pied()), 'réserve pleine expliquée');
+await p.click('#panneau [data-v="forge:outils"]'); ok(await p.locator('#onglets [data-v="outils"][aria-pressed="true"]').count() === 1, 'mène aux outils');
+await p.click('#bas [data-v="boutique"]'); await p.click('#onglets [data-v="reserve"]'); await lire(() => { for (const k of ['grumbar', 'gorm', 'roi']) __braise.e.vaincus[k] = { jour: 1, par: [] }; __braise.rendre(); }); await photo('4-reserve'); ok(await p.locator('#panneau .choix .manque').count() >= 5, 'chaque case dit pourquoi');
+await p.click('#bas [data-v="taverne"]'); await p.click('#onglets [data-v="cellier"]'); await photo('5-cellier');
+// Fin de réserve : la nouvelle du matin
+ok(await lire(() => { __braise.M.passerNuit(__braise.e); return __braise.e.nouvelles.some((n) => /presque pleine/.test(n)); }), 'prévenu le matin');
+await b.close(); if (erreurs.length) { console.error('ERREURS', erreurs); process.exit(1); } console.log('Achats : parcours sans erreur.');

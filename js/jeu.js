@@ -151,7 +151,7 @@ function vueForger() {
   }[etape]();
   return `<div class="l info"><div class="g petit">${e.ouverte ? 'La boutique a ouvert : ce que tu forges ira au stock.' : `${presage()} ${n ? `${n} pièce${n > 1 ? 's' : ''} en vente.` : 'Rien en vente.'}`}</div>${e.nouvelles.length ? `<button class="b s p" data-a="nouvelles">Nouvelles (${e.nouvelles.length})</button>` : ''}</div>
   <div class="etapes">${pas.map(([k, t, v], i) => `<button data-a="etape" data-v="${k}" aria-pressed="${etape === k}"><span>${i + 1}. ${t}</span><b class="coupe">${v}</b></button>`).join('')}</div>${choix}
-  <button class="b large pied" data-a="forger" ${non ? 'disabled' : ''}>${non || `Forger (encore ${reste} aujourd’hui)`}</button>`;
+  ${piedForge(non, reste)}`;
 }
 function nouvelles() { if (e.nouvelles.length) ouvrir(`<h2>Jour ${e.jour}, ce matin</h2>${enPages('nouvelles', e.nouvelles.map((n) => `<div class="c">${esc(n)}</div>`))}`); }
 function vuePieces() {
@@ -246,8 +246,20 @@ function choixVitrine() {
   const l = M.enReserve(e).sort((a, b) => M.prestige(e, b) - M.prestige(e, a));
   ouvrir(`<h2>Que veux-tu exposer ?</h2><p class="petit">Le prestige vient de la beauté, des runes, des gemmes, des matériaux rares, et de ce que la pièce a vécu.</p>${l.length ? enPages('choix-vitrine', l.map((p) => casePiece(p, 'exposer', `Prestige ${M.prestige(e, p)}`)), 'grille quatre') : '<p class="vide">Rien en réserve pour l’instant.</p>'}`);
 }
+// Une denrée à acheter : si ce n'est pas possible, la case dit pourquoi.
+function caseAchat(k) { const d = DENREES[k], non = M.refusAchat(e, k); return `<button class="choix" data-a="acheter" data-v="${k}" ${non ? 'disabled' : ''}><b>${d.nom} : ${e[k]}</b>+${d.lot} pour ${d.prix} or${non ? `<br><span class="manque">${/pleine/.test(non) ? 'Réserve pleine' : non}</span>` : ''}</button>`; }
+// Les façons de faire de la place, à un doigt.
+const faireDeLaPlace = () => `<div class="rang"><button class="b s p" data-a="aller" data-v="boutique:comptoir">Vendre</button><button class="b s p" data-a="aller" data-v="forge:pieces">Trier</button>${M.prixOutil(e, 'reserve') === null ? '' : `<button class="b s p" data-a="aller" data-v="forge:outils">Agrandir (${M.prixOutil(e, 'reserve')} or)</button>`}</div>`;
+// Le bas de l'écran de forge : forger, ou acheter le métal qui manque sans changer d'écran.
+function piedForge(non, reste) {
+  const base = M.baseDe(choixForge.metal), d = DENREES[base], bouton = (n) => `<button class="b large" data-a="forger" ${n ? 'disabled' : ''}>${n || `Forger (encore ${reste} aujourd’hui)`}</button>`, court = non && e[base] < M.coutMetal(choixForge.type, choixForge.metal) && non.startsWith('Pas assez'), pleine = (court ? M.refusAchat(e, base) : non) === 'La réserve est pleine.';
+  if (pleine) return `<div class="pied"><p class="petit centre manque">Réserve pleine : fais de la place.</p>${faireDeLaPlace()}</div>`;
+  if (!court) return `<div class="pied">${bouton(non)}</div>`;
+  if (M.refusAchat(e, base)) return `<div class="pied"><button class="b large" data-a="aller" data-v="boutique:comptoir">Ni ${d.nom.toLowerCase()}, ni ${d.prix} or : va vendre</button></div>`;
+  return `<div class="pied"><button class="b large" data-a="acheter" data-v="${base}">Acheter ${d.lot} ${d.nom.toLowerCase()} pour ${d.prix} or</button></div>`;
+}
 function vueReserve() {
-  return `<div class="c"><b>Réserve</b> <span class="petit">${M.placesPrises(e)} places prises sur ${M.placesMax(e)}</span>${barre(M.placesPrises(e), M.placesMax(e), 'or')}</div>${enPages('reserve', Object.entries(DENREES).filter(([, d]) => M.ouvert(e, d)).map(([k, d]) => `<button class="choix" data-a="acheter" data-v="${k}" ${e.or < d.prix ? 'disabled' : ''}><b>${d.nom} : ${e[k]}</b>+${d.lot} pour ${d.prix} or</button>`), 'grille deux')}`;
+  return `<div class="c"><b>Réserve</b> <span class="petit">${M.placesPrises(e)} places prises sur ${M.placesMax(e)}</span>${barre(M.placesPrises(e), M.placesMax(e), 'or')}</div>${enPages('reserve', Object.keys(DENREES).filter((k) => M.ouvert(e, DENREES[k])).map(caseAchat), 'grille deux')}${M.placesPrises(e) >= M.placesMax(e) ? `<div class="pied"><p class="petit centre note">Pièces invendues, métaux, vivres et potions se partagent la place.</p>${faireDeLaPlace()}</div>` : ''}`;
 }
 function vueCommandes() {
   if (!e.commandes.length) return '<p class="vide">Aucune commande pour l’instant. Quand ta réputation grandit, des clients de marque passent commande.</p>';
@@ -278,8 +290,8 @@ function vueRecruter() {
   return e.candidats.length ? enPages('recruter', e.candidats.map((h) => { const p = M.prixRecrue(e, h); return `<div class="c"><div class="l">${im(V.imageHeros(h), 56, 60)}<div class="g"><div class="nom">${esc(h.nom)}</div><div class="petit">${nomDe(METIERS[h.metier], h)} de niveau ${h.niv} : ${METIERS[h.metier].effet}</div><div class="petit">${nomDe(TRAITS[h.trait], h)} : ${(h.f && TRAITS[h.trait].effetF) || TRAITS[h.trait].effet}</div></div></div><button class="b p large" data-a="recruter" data-v="${h.id}" ${plein || e.or < p ? 'disabled' : ''}>${plein ? 'Toutes les chambres sont prises' : p ? `Recruter pour ${p} or` : 'Recruter contre une bonne arme'}</button></div>`; })) : '<p class="vide">Le comptoir est désert. D’autres voyageurs passeront demain.</p>';
 }
 function vueCellier() {
-  const c = CELLIER, achat = (k) => `<button class="choix" data-a="acheter" data-v="${k}" ${e.or < DENREES[k].prix ? 'disabled' : ''}><b>${DENREES[k].nom} : ${e[k]}</b>+${DENREES[k].lot} pour ${DENREES[k].prix} or</button>`;
-  return `<div class="grille deux">${achat('vivres')}${achat('boissons')}</div><p class="petit centre note">Repas et chopes se servent depuis la fiche d’un héros. Le festin ${c.festin.effet}.</p><button class="b large pied" data-a="servir" data-v="festin:0" ${e.vivres < c.festin.vivres || e.boissons < c.festin.boissons || !e.heros.length ? 'disabled' : ''}>Festin (${c.festin.vivres} vivres, ${c.festin.boissons} boissons)</button>`;
+  const c = CELLIER;
+  return `<div class="grille deux">${caseAchat('vivres')}${caseAchat('boissons')}</div><p class="petit centre note">Repas et chopes se servent depuis la fiche d’un héros. Le festin ${c.festin.effet}.</p><button class="b large pied" data-a="servir" data-v="festin:0" ${e.vivres < c.festin.vivres || e.boissons < c.festin.boissons || !e.heros.length ? 'disabled' : ''}>Festin (${c.festin.vivres} vivres, ${c.festin.boissons} boissons)</button>`;
 }
 function vueSouvenirs() {
   const n = BOSS.filter((k) => e.vaincus[k]), b = Object.keys(e.bestiaire).length;
