@@ -101,3 +101,4 @@ input[type=range]{width:100%;accent-color:var(--braise);height:34px}
 .carte .gains{display:flex;flex-wrap:wrap;gap:4px}.carte .gains .et{margin:0;font-size:12px;padding:2px 7px}.carte .texte{margin:4px 0 6px}
 #pseudo,#mdp{margin-top:7px}
 @media (max-height:600px){.carte #panneau{height:238px}}
+.manque{color:var(--rouge)}.pied>.petit{margin:6px 0}.pied>.rang{margin-top:0;flex-wrap:nowrap}.choix:disabled:has(.manque){opacity:.78}@media (max-height:600px){.pied>.note{display:none}.pied>.petit{margin:0 0 3px}.pied>.rang>.b{min-height:38px;padding-block:5px}.pages+.tourne{margin-block:0}}

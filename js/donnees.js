@@ -96,7 +96,7 @@ export const OUTILS = {
   vitrine: { nom: 'Vitrine', effet: 'Une pièce de plus à exposer', prix: [350, 1500, 4000] },
 };
 export const PIECES_PAR_JOUR = 3;
-export const PLACES = 12;
+export const PLACES = 16;
 
 // Prix d'achat. `lot` : quantité achetée d'un coup. `place` : combien tiennent dans une place de réserve.
 export const DENREES = {

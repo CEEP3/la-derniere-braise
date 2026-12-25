@@ -52,6 +52,7 @@ npm run bilan    # tableau détaillé de l'équilibre
 `tests/ui/trois-d.mjs` fait de même avec la 3D (`SAUTE=1` sans la forge, `LONG=1` avec crypte et antre).
 `tests/ui/lot4.mjs` : chapitre 4, vitrine, trophées, gouffre, et compte joueur avec `COMPTE=1` (PocketBase d'essai
 servi sur `../pb/`).
+`tests/ui/achat.mjs` : manque de métal, réserve pleine, bourse vide.
 `tests/ui/icones.mjs` refabrique les icônes ; `tests/ui/galerie.html` montre tous les dessins sur une page.
 
 ## Sur le serveur

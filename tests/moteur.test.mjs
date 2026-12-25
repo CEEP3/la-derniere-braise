@@ -249,3 +249,7 @@ test('gouffre : tout le monde finit par s’arrêter, et le danger est annoncé'
 test('une partie 0.5.0 est complétée pour le lot 4', () => {
   const e = M.nouvellePartie(1); for (const k of ['mithril', 'offre', 'gouffre']) delete e[k]; delete e.outils.vitrine; M.migrer(e); assert.equal(e.mithril, 0); assert.equal(e.outils.vitrine, 0); assert.ok(Number.isFinite(M.placesPrises(e)));
 });
+test('un achat refusé dit pourquoi, et n’y touche pas', () => {
+  const e = M.nouvellePartie(1); e.or = 500; e.fer = 0; assert.equal(M.refusAchat(e, 'fer'), null); assert.equal(M.acheter(e, 'fer'), null); assert.equal(e.fer, 4); assert.equal(e.or, 484);
+  e.or = 3; assert.match(M.refusAchat(e, 'fer'), /or/); e.or = 500; e.vivres = 400; assert.match(M.acheter(e, 'fer'), /pleine/); assert.equal(e.fer, 4); assert.equal(e.or, 500); assert.match(M.refusAchat(e, 'mithril'), /disponible/);
+});
